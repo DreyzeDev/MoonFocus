@@ -36,7 +36,15 @@ struct RootView: View {
             }
             .padding(.horizontal, Spacing.m)
             .padding(.bottom, Spacing.xs)
+            .padding(.top, Spacing.l)
+            // Scrim keeps text under the translucent floating bars legible.
+            .background(alignment: .bottom) {
+                LinearGradient(colors: [.clear, Theme.background.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea().allowsHitTesting(false)
+            }
           }
+          // The floating bars stay put behind the keyboard instead of riding on top of it.
+          .ignoresSafeArea(.keyboard, edges: .bottom)
 
           // Full-screen player lives outside the bottom inset so it spans the whole screen.
           if app.isPlayerPresented {

@@ -51,7 +51,8 @@ final class MoonFocusUITests: XCTestCase {
         shot("05-profile")
 
         app.buttons["profileSettings"].tap()
-        XCTAssertTrue(app.switches["Haptic feedback"].waitForExistence(timeout: 10))
+        let haptics = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Haptic feedback'")).firstMatch
+        XCTAssertTrue(haptics.waitForExistence(timeout: 10), "Settings screen did not open")
         shot("06-settings")
     }
 
@@ -127,6 +128,7 @@ final class MoonFocusUITests: XCTestCase {
 
     func testCreatePlaylistAndLike() {
         tab("Library")
+        XCTAssertTrue(app.buttons["New playlist"].waitForExistence(timeout: 10))
         app.buttons["New playlist"].tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -185,7 +187,7 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
         for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
             let b = app.buttons[chip].firstMatch
-            if b.exists { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+            if b.exists && b.isHittable { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
         }
         app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
         app.swipeUp(); sleep(1); shot("t18-profile-scrolled")

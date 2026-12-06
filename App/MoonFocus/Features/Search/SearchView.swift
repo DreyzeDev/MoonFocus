@@ -110,7 +110,7 @@ struct SearchView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Spacing.s) {
                 GlassChip(title: "All", isSelected: search.scope == nil) { search.scope = nil }
-                ForEach(SearchScope.allCases) { s in GlassChip(title: s.title, isSelected: search.scope == s) { search.scope = s } }
+                ForEach(SearchScope.allCases) { s in GlassChip(title: s == .tracks ? "Songs" : s.title, isSelected: search.scope == s) { search.scope = s } }
             }.padding(.horizontal, Spacing.page)
         }
         switch search.state {
