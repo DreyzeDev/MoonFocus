@@ -7,6 +7,7 @@ xcresult, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", xcresult, "--output-path", out], check=True)
 manifest = json.load(open(os.path.join(out, "manifest.json")))
+print("manifest tests:", [(t.get("testIdentifier"), len(t.get("attachments", []))) for t in manifest], flush=True)
 items = []
 for test in manifest:
     for att in test.get("attachments", []):

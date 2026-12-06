@@ -28,7 +28,7 @@ final class ExploreModel {
 
         // Genre shelves are looked up by name, never by hard-coded provider IDs.
         let all = g ?? []
-        func chart(matching needles: [String]) async -> Charts? {
+        @Sendable func chart(matching needles: [String]) async -> Charts? {
             guard let genre = all.first(where: { genre in needles.contains { genre.name.localizedCaseInsensitiveContains($0) } }) else { return nil }
             return try? await p.charts(genreID: genre.id)
         }

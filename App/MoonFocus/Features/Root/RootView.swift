@@ -10,6 +10,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var app = app
         ZStack {
+          ZStack {
             Theme.background.ignoresSafeArea()
 
             // Tabs stay alive once visited, so scroll position and navigation stacks survive tab switches.
@@ -21,9 +22,12 @@ struct RootView: View {
                         .accessibilityHidden(app.selectedTab != tab)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+          }
+          .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Spacing.s) {
+                if let toast = app.toast {
+                    ToastView(text: toast).transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 if app.playback.current != nil && !app.isPlayerPresented {
                     MiniPlayer(namespace: playerNamespace) { present() }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -32,18 +36,14 @@ struct RootView: View {
             }
             .padding(.horizontal, Spacing.m)
             .padding(.bottom, Spacing.xs)
-        }
-        .overlay(alignment: .top) {
-            if let toast = app.toast {
-                ToastView(text: toast).padding(.top, 8).transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .overlay {
-            if app.isPlayerPresented {
-                PlayerView(namespace: playerNamespace) { dismiss() }
-                    .transition(.move(edge: .bottom))
-                    .zIndex(10)
-            }
+          }
+
+          // Full-screen player lives outside the bottom inset so it spans the whole screen.
+          if app.isPlayerPresented {
+            PlayerView(namespace: playerNamespace) { dismiss() }
+                .transition(.move(edge: .bottom))
+                .zIndex(10)
+          }
         }
         .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.toast)
         .animation(Motion.respecting(reduceMotion, Motion.expand), value: app.isPlayerPresented)

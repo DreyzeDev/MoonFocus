@@ -59,7 +59,7 @@ final class MockHTTP: HTTPClient, @unchecked Sendable {
     private let lock = NSLock()
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let url = request.url!
-        lock.lock(); requests.append(url); lock.unlock()
+        lock.withLock { requests.append(url) }
         let full = url.absoluteString
         guard let key = routes.keys.sorted(by: { $0.count > $1.count }).first(where: { full.contains($0) }) else {
             return (Data("{}".utf8), HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!)

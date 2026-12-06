@@ -10,12 +10,13 @@ struct ProfileView: View {
 
     var body: some View {
         let stats = ListeningStats.compute(from: app.library.history)
+        let avatarURL = app.settings.avatarFilename.map { LocalFileLocator.url(forFilename: $0) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Spacing.xl) {
                 VStack(spacing: Spacing.m) {
                     PhotosPicker(selection: $photo, matching: .images) {
                         ZStack(alignment: .bottomTrailing) {
-                            ArtworkView(url: app.settings.avatarFilename.map { LocalFileLocator.url(forFilename: $0) }, pixelSize: 200, isCircle: true)
+                            ArtworkView(url: avatarURL, pixelSize: 200, isCircle: true)
                                 .frame(width: 112, height: 112)
                             Image(systemName: "camera.fill").font(.caption).foregroundStyle(.black).padding(7).background(Circle().fill(Color.accentColor))
                         }
@@ -92,7 +93,7 @@ struct ProfileView: View {
                     .padding(Spacing.l)
                     .glass(in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous), interactive: true)
                     .padding(.horizontal, Spacing.page)
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).accessibilityIdentifier("profileSettings")
             }
             .padding(.vertical, Spacing.l)
         }

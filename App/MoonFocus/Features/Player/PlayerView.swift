@@ -166,12 +166,14 @@ struct PlayerView: View {
 
     private func bottomBar(_ track: Track) -> some View {
         VStack(spacing: Spacing.m) {
-            HStack(spacing: Spacing.s) {
-                Image(systemName: "speaker.fill").font(.caption).foregroundStyle(Theme.textTertiary)
-                SystemVolumeSlider().frame(height: 24)
-                Image(systemName: "speaker.wave.3.fill").font(.caption).foregroundStyle(Theme.textTertiary)
+            if page == .artwork {
+                HStack(spacing: Spacing.s) {
+                    Image(systemName: "speaker.fill").font(.caption).foregroundStyle(Theme.textTertiary)
+                    SystemVolumeSlider().frame(height: 24)
+                    Image(systemName: "speaker.wave.3.fill").font(.caption).foregroundStyle(Theme.textTertiary)
+                }
+                .accessibilityElement(children: .contain).accessibilityLabel("Volume")
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("Volume")
             HStack {
                 pageButton(.lyrics, "quote.bubble", "Lyrics")
                 Spacer()
@@ -214,13 +216,13 @@ struct PlayerBackground: View {
             .opacity(0.9)
             LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
         }
-        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.8), value: palette)
         .onAppear {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) { drift = true }
         }
         .drawingGroup()
+        .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }
@@ -291,8 +293,12 @@ struct AirPlayButton: UIViewRepresentable {
 struct SystemVolumeSlider: UIViewRepresentable {
     func makeUIView(context: Context) -> MPVolumeView {
         let v = MPVolumeView(frame: .zero)
-        v.showsRouteButton = false
+        hideRouteButton(v)
         return v
     }
+
+    // The player has its own AVRoutePickerView button; MPVolumeView's built-in one is deprecated.
+    @available(iOS, deprecated: 13.0)
+    private func hideRouteButton(_ v: MPVolumeView) { v.showsRouteButton = false }
     func updateUIView(_ uiView: MPVolumeView, context: Context) {}
 }

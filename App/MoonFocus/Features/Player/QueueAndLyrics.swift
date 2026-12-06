@@ -14,12 +14,14 @@ struct QueueView: View {
                     ForEach(Array(q.played.enumerated()), id: \.offset) { i, t in
                         row(t).onTapGesture { pb.jump(toOrderIndex: i) }
                             .listRowBackground(Color.clear)
+                            .deleteDisabled(true).moveDisabled(true)
                     }
-                    .onDelete { offsets in offsets.sorted(by: >).forEach { pb.removeFromQueue(orderIndex: $0) } }
                 }
             }
             if let cur = q.current {
-                Section("Now playing") { row(cur, highlighted: true).listRowBackground(Color.clear) }
+                Section("Now playing") {
+                    row(cur, highlighted: true).listRowBackground(Color.clear).deleteDisabled(true).moveDisabled(true)
+                }
             }
             Section {
                 if q.upNext.isEmpty {
@@ -27,10 +29,16 @@ struct QueueView: View {
                         .listRowBackground(Color.clear)
                 }
                 ForEach(Array(q.upNext.enumerated()), id: \.offset) { i, t in
-                    row(t).onTapGesture { pb.jump(toOrderIndex: base + i) }
-                        .listRowBackground(Color.clear)
+                    HStack {
+                        row(t).onTapGesture { pb.jump(toOrderIndex: base + i) }
+                        Button { pb.removeFromQueue(orderIndex: base + i) } label: {
+                            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary).frame(width: 32, height: 32)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Remove \(t.title) from queue")
+                    }
+                    .listRowBackground(Color.clear)
+                    .deleteDisabled(true)
                 }
-                .onDelete { offsets in offsets.sorted(by: >).forEach { pb.removeFromQueue(orderIndex: base + $0) } }
                 .onMove { from, to in
                     guard let f = from.first else { return }
                     pb.moveUpNext(from: f, to: to > f ? to - 1 : to)

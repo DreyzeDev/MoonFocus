@@ -32,7 +32,7 @@ struct UserPlaylistView: View {
                 Section {
                     if playlist.tracks.isEmpty {
                         EmptyStateView(symbol: "music.note", title: "Empty playlist", message: "Use “Add to Playlist” on any track.")
-                            .listRowBackground(Color.clear)
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                     ForEach(playlist.tracks) { t in
                         TrackRow(track: t, list: playlist.tracks)

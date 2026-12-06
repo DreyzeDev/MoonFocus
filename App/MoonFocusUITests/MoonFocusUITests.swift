@@ -50,7 +50,7 @@ final class MoonFocusUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Change profile picture"].waitForExistence(timeout: 10))
         shot("05-profile")
 
-        app.buttons["Settings"].firstMatch.tap()
+        app.buttons["profileSettings"].tap()
         XCTAssertTrue(app.switches["Haptic feedback"].waitForExistence(timeout: 10))
         shot("06-settings")
     }
@@ -108,7 +108,7 @@ final class MoonFocusUITests: XCTestCase {
         let artist = app.buttons["Daft Punk"].firstMatch
         XCTAssertTrue(artist.waitForExistence(timeout: 10), "Artist result missing")
         artist.tap()
-        XCTAssertTrue(app.staticTexts["About"].waitForExistence(timeout: 30), "Artist page did not load")
+        XCTAssertTrue(app.staticTexts["Popular"].waitForExistence(timeout: 30), "Artist page did not load")
         sleep(3)
         shot("21-artist")
 
@@ -137,5 +137,60 @@ final class MoonFocusUITests: XCTestCase {
         app.staticTexts["UITest Mix"].tap()
         XCTAssertTrue(app.staticTexts["Empty playlist"].waitForExistence(timeout: 5))
         shot("31-playlist-empty")
+    }
+    // MARK: Visual tour (never fails; exists so every screen is captured for review)
+
+    func testVisualTour() {
+        _ = app.buttons.matching(identifier: "trackRow").firstMatch.waitForExistence(timeout: 40)
+        sleep(3); shot("t01-home")
+        app.swipeUp(); sleep(1); shot("t02-home-scrolled")
+        app.swipeDown()
+
+        app.buttons["Explore"].firstMatch.tap(); sleep(8); shot("t03-explore")
+        app.swipeUp(); sleep(1); shot("t04-explore-scrolled")
+
+        // Genre page
+        app.swipeDown()
+        let genre = app.buttons.matching(NSPredicate(format: "label == 'Pop'")).firstMatch
+        if genre.waitForExistence(timeout: 5) { genre.tap(); sleep(6); shot("t05-genre"); app.navigationBars.buttons.firstMatch.tap() }
+
+        app.buttons["Search"].firstMatch.tap(); sleep(3); shot("t06-search-idle")
+        let field = app.textFields["Songs, artists, albums, playlists"]
+        if field.waitForExistence(timeout: 5) {
+            field.tap(); field.typeText("daft punk")
+            _ = app.staticTexts["Songs"].waitForExistence(timeout: 30); sleep(2); shot("t07-search-results")
+            app.keyboards.buttons["Search"].firstMatch.tap()
+            let artist = app.buttons["Daft Punk"].firstMatch
+            if artist.waitForExistence(timeout: 5) {
+                artist.tap(); _ = app.staticTexts["Popular"].waitForExistence(timeout: 30); sleep(3); shot("t08-artist")
+                app.swipeUp(); sleep(1); shot("t09-artist-scrolled")
+                let album = app.buttons.matching(identifier: "albumCard").firstMatch
+                if album.waitForExistence(timeout: 5) {
+                    album.tap(); _ = app.buttons["Save Album"].waitForExistence(timeout: 30); sleep(3); shot("t10-album")
+                    let row = app.buttons.matching(identifier: "trackRow").firstMatch
+                    if row.waitForExistence(timeout: 5) {
+                        row.tap(); sleep(6); shot("t11-album-playing")
+                        let mini = app.otherElements["miniPlayer"]
+                        if mini.waitForExistence(timeout: 10) {
+                            mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(3); shot("t12-player")
+                            app.buttons["Lyrics"].tap(); sleep(6); shot("t13-lyrics")
+                            app.buttons["Queue"].tap(); sleep(1); shot("t14-queue")
+                            app.buttons["Close player"].tap()
+                        }
+                    }
+                }
+            }
+        }
+
+        app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
+        for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
+            let b = app.buttons[chip].firstMatch
+            if b.exists { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+        }
+        app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
+        app.swipeUp(); sleep(1); shot("t18-profile-scrolled")
+        app.swipeDown()
+        let settings = app.buttons["profileSettings"]
+        if settings.waitForExistence(timeout: 5) { settings.tap(); sleep(1); shot("t19-settings"); app.swipeUp(); sleep(1); shot("t20-settings-scrolled") }
     }
 }
