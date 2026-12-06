@@ -64,6 +64,7 @@ struct QueueView: View {
                 Text(t.artistName).font(AppFont.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

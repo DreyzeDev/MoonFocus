@@ -293,12 +293,10 @@ struct AirPlayButton: UIViewRepresentable {
 struct SystemVolumeSlider: UIViewRepresentable {
     func makeUIView(context: Context) -> MPVolumeView {
         let v = MPVolumeView(frame: .zero)
-        hideRouteButton(v)
+        // Deprecated since iOS 13 (the player shows its own AVRoutePickerView), but still the only way to
+        // hide MPVolumeView's built-in route button; this single warning is known and accepted.
+        v.showsRouteButton = false
         return v
     }
-
-    // The player has its own AVRoutePickerView button; MPVolumeView's built-in one is deprecated.
-    @available(iOS, deprecated: 13.0)
-    private func hideRouteButton(_ v: MPVolumeView) { v.showsRouteButton = false }
     func updateUIView(_ uiView: MPVolumeView, context: Context) {}
 }

@@ -94,10 +94,16 @@ struct ExploreView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.m), GridItem(.flexible())], spacing: Spacing.m) {
                 ForEach(genres) { g in
                     NavigationLink(value: Route.genre(g)) {
-                        ZStack(alignment: .bottomLeading) {
-                            ArtworkView(url: g.imageURL, cornerRadius: Radius.l, pixelSize: 200).aspectRatio(2, contentMode: .fit).scaledToFill()
-                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-                            Text(g.name).font(AppFont.headline).foregroundStyle(.white).padding(Spacing.m)
+                        GeometryReader { geo in
+                            ZStack(alignment: .bottomLeading) {
+                                // ArtworkView is square; centre it in the 2:1 tile and clip the overflow.
+                                ArtworkView(url: g.imageURL, cornerRadius: 0, pixelSize: 300)
+                                    .frame(width: geo.size.width, height: geo.size.width)
+                                    .frame(width: geo.size.width, height: geo.size.height)
+                                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                                Text(g.name).font(AppFont.headline).foregroundStyle(.white).padding(Spacing.m).lineLimit(2)
+                            }
+                            .clipped()
                         }
                         .aspectRatio(2, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))

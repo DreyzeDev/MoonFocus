@@ -51,8 +51,7 @@ final class MoonFocusUITests: XCTestCase {
         shot("05-profile")
 
         app.buttons["profileSettings"].tap()
-        let haptics = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Haptic feedback'")).firstMatch
-        XCTAssertTrue(haptics.waitForExistence(timeout: 10), "Settings screen did not open")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings screen did not open")
         shot("06-settings")
     }
 
@@ -187,7 +186,7 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
         for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
             let b = app.buttons[chip].firstMatch
-            if b.exists && b.isHittable { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+            if b.exists && app.frame.contains(b.frame) { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
         }
         app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
         app.swipeUp(); sleep(1); shot("t18-profile-scrolled")

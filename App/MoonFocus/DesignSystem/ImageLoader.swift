@@ -17,6 +17,12 @@ actor ImageLoader {
         let bucket = Int((maxPixel / 100).rounded(.up)) * 100
         let key = "\(url.absoluteString)#\(bucket)"
         if let hit = cache.object(forKey: key as NSString) { return hit }
+        // A larger decode of the same image already in memory is fine to reuse (SwiftUI scales it down).
+        var larger = bucket + 100
+        while larger <= 1600 {
+            if let hit = cache.object(forKey: "\(url.absoluteString)#\(larger)" as NSString) { return hit }
+            larger += 100
+        }
         if let task = inflight[key] { return await task.value }
 
         let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
