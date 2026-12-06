@@ -37,6 +37,17 @@ final class AVPlayerBackend: AudioBackend {
     func load(url: URL, startAt: TimeInterval) {
         AudioSessionManager.activateIfNeeded()
         onDebug?("load host=\(url.host ?? "local") file=\(url.lastPathComponent.prefix(24)) session=\(AudioSessionManager.isActive)")
+        if ProcessInfo.processInfo.arguments.contains("-UITesting"), url.scheme?.hasPrefix("http") == true {
+            // Diagnostic only: is the stream host reachable from this machine at all?
+            var probe = URLRequest(url: url); probe.setValue("bytes=0-1", forHTTPHeaderField: "Range"); probe.timeoutInterval = 15
+            Task { @MainActor [weak self] in
+                do {
+                    let (_, resp) = try await URLSession.shared.data(for: probe)
+                    let http = resp as? HTTPURLResponse
+                    self?.onDebug?("probe http=\(http?.statusCode ?? -1) type=\(http?.mimeType ?? "-")")
+                } catch { self?.onDebug?("probe error=\((error as NSError).domain)/\((error as NSError).code)") }
+            }
+        }
         teardownItem()
         self.startAt = startAt
         let item = AVPlayerItem(url: url)

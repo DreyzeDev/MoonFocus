@@ -51,6 +51,9 @@ final class MoonFocusUITests: XCTestCase {
         shot("05-profile")
 
         app.buttons["profileSettings"].tap()
+        if !app.navigationBars["Settings"].waitForExistence(timeout: 6), app.buttons["profileSettings"].exists {
+            app.buttons["profileSettings"].tap() // the first tap can land mid-transition
+        }
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings screen did not open")
         shot("06-settings")
     }

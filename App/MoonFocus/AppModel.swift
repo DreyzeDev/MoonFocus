@@ -97,7 +97,10 @@ final class AppModel {
         recommendations = RecommendationService(registry: registry)
 
         systemAudio.attach(to: playback)
-        backend.onDebug = { [weak self] line in self?.audioDebug = line }
+        backend.onDebug = { [weak self] line in
+            guard let self else { return }
+            self.audioDebug = String((self.audioDebug + " | " + line).suffix(600))
+        }
         playback.onTrackStarted = { [weak self] track in self?.library.recordPlay(track) }
         playback.onQueueChanged = { [weak self] in self?.persistPlayback() }
         if let snap = store.load(PlaybackSnapshot.self, key: "playback") { playback.restore(snap) }
