@@ -17,6 +17,8 @@ jobs:
 
   build-ipa:
     runs-on: macos-15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -41,6 +43,16 @@ jobs:
         with:
           name: MoonFocus-unsigned-ipa
           path: MoonFocus-unsigned.ipa
+      - name: Publish IPA to the "latest" release (direct .ipa download)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest MoonFocus-unsigned.ipa \
+            --target "${{ github.sha }}" --prerelease \
+            --title "MoonFocus (latest build)" \
+            --notes "Unsigned IPA from commit ${{ github.sha }}. Install with AltStore / Sideloadly / TrollStore."
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
