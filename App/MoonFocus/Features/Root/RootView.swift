@@ -162,7 +162,7 @@ struct MiniPlayer: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Now playing: \(track.title) by \(track.artistName)")
             .accessibilityAction(named: "Open player", onTap)
-            .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none")" : "")
+            .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none") av=[\(app.audioDebug)]" : "")
             .accessibilityIdentifier("miniPlayer")
         }
     }

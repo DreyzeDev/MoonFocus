@@ -160,23 +160,25 @@ struct HomeView: View {
                     Text("Start listening").font(AppFont.title).foregroundStyle(Theme.textPrimary)
                     Text("Play what's charting right now, or pick a genre. Songs from the catalogue play as 30-second previews; files you import play in full.")
                         .font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
-                    HStack(spacing: Spacing.m) {
+                    VStack(alignment: .leading, spacing: Spacing.m) {
                         if let tracks = model.charts.value?.tracks, !tracks.isEmpty {
-                            Button { app.play(Array(tracks.prefix(25))) } label: {
-                                Label("Play top tracks", systemImage: "play.fill")
+                            HStack(spacing: Spacing.m) {
+                                Button { app.play(Array(tracks.prefix(25))) } label: {
+                                    Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .accessibilityIdentifier("welcomePlay")
+                                .accessibilityLabel("Play top tracks")
+                                Button { app.play(Array(tracks.prefix(25)), shuffle: true) } label: {
+                                    Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(PrimaryButtonStyle(filled: false))
                             }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .accessibilityIdentifier("welcomePlay")
-                            Button { app.play(Array(tracks.prefix(25)), shuffle: true) } label: {
-                                Label("Shuffle", systemImage: "shuffle")
-                            }
-                            .buttonStyle(PrimaryButtonStyle(filled: false))
                         } else if model.charts.isLoading {
-                            ProgressView().padding(.vertical, 12)
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
                         }
                         Button { app.selectedTab = .library } label: {
-                            Label("Import files", systemImage: "folder.badge.plus").font(AppFont.subhead)
-                                .padding(.horizontal, Spacing.m).padding(.vertical, 12)
+                            Label("Import your own files", systemImage: "folder.badge.plus").font(AppFont.subhead)
                         }
                         .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
                     }

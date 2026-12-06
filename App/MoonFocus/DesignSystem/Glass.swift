@@ -137,8 +137,9 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppFont.headline)
+            .lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(filled ? Color.black : Theme.textPrimary)
-            .padding(.horizontal, 22).padding(.vertical, 12)
+            .padding(.horizontal, 18).padding(.vertical, 12)
             .background { if filled { Capsule().fill(Color.accentColor) } else { Capsule().fill(Theme.surfaceRaised) } }
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)

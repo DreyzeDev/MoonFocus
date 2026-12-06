@@ -64,6 +64,8 @@ final class AppModel {
     /// Track currently being added to a playlist (drives the sheet).
     var trackToAdd: Track?
     var toast: String?
+    /// Latest AVPlayer status line; surfaced only to UI tests through an accessibility value.
+    var audioDebug = ""
 
     @ObservationIgnored private let systemAudio = SystemAudio()
     @ObservationIgnored private let backend = AVPlayerBackend()
@@ -95,6 +97,7 @@ final class AppModel {
         recommendations = RecommendationService(registry: registry)
 
         systemAudio.attach(to: playback)
+        backend.onDebug = { [weak self] line in self?.audioDebug = line }
         playback.onTrackStarted = { [weak self] track in self?.library.recordPlay(track) }
         playback.onQueueChanged = { [weak self] in self?.persistPlayback() }
         if let snap = store.load(PlaybackSnapshot.self, key: "playback") { playback.restore(snap) }

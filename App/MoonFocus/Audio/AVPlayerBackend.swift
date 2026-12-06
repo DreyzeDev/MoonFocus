@@ -5,6 +5,8 @@ import MoonCore
 @MainActor
 final class AVPlayerBackend: AudioBackend {
     var onEvent: ((AudioBackendEvent) -> Void)?
+    /// Short human-readable status lines (used by UI tests to explain a stuck player; never shown to users).
+    var onDebug: ((String) -> Void)?
 
     private let player = AVPlayer()
     private var timeObserver: Any?
@@ -13,9 +15,14 @@ final class AVPlayerBackend: AudioBackend {
     private var endObserver: NSObjectProtocol?
     private var failureObserver: NSObjectProtocol?
     private var startAt: TimeInterval = 0
+    private var controlObservation: NSKeyValueObservation?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
+        controlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
+            let status = p.timeControlStatus.rawValue, reason = p.reasonForWaitingToPlay?.rawValue ?? "-"
+            Task { @MainActor in self?.onDebug?("timeControl=\(status) waiting=\(reason)") }
+        }
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             guard time.isNumeric else { return }
@@ -29,6 +36,7 @@ final class AVPlayerBackend: AudioBackend {
 
     func load(url: URL, startAt: TimeInterval) {
         AudioSessionManager.activateIfNeeded()
+        onDebug?("load host=\(url.host ?? "local") file=\(url.lastPathComponent.prefix(24)) session=\(AudioSessionManager.isActive)")
         teardownItem()
         self.startAt = startAt
         let item = AVPlayerItem(url: url)
@@ -51,6 +59,7 @@ final class AVPlayerBackend: AudioBackend {
 
     private func statusChanged(_ item: AVPlayerItem) {
         guard item === player.currentItem else { return }
+        onDebug?("item.status=\(item.status.rawValue) error=\(item.error?.localizedDescription ?? "-")")
         switch item.status {
         case .readyToPlay:
             if startAt > 0 {
