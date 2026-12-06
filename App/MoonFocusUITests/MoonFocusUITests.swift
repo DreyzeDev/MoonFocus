@@ -76,10 +76,19 @@ final class MoonFocusUITests: XCTestCase {
 
     /// Scrolls Home and Explore and records hitches, CPU and memory. Results are printed in the log by xcodebuild
     /// ("measured [...]"). Simulator timings are not representative of a device; they catch regressions and gross problems.
+    /// CPU and memory everywhere; hitch ratio only where the metric exists (Xcode 26 SDK, iOS 26+).
+    private func scrollMetrics() -> [XCTMetric] {
+        var metrics: [XCTMetric] = [XCTCPUMetric(application: app), XCTMemoryMetric(application: app)]
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { metrics.append(XCTHitchMetric(application: app)) }
+        #endif
+        return metrics
+    }
+
     func testScrollingPerformanceInformational() throws {
         XCTAssertTrue(app.buttons["welcomePlay"].waitForExistence(timeout: 40) || app.staticTexts["Trending now"].waitForExistence(timeout: 5))
         let options = XCTMeasureOptions(); options.iterationCount = 3
-        measure(metrics: [XCTHitchMetric(application: app), XCTCPUMetric(application: app), XCTMemoryMetric(application: app)], options: options) {
+        measure(metrics: scrollMetrics(), options: options) {
             let scroll = app.scrollViews.firstMatch
             scroll.swipeUp(velocity: .fast); scroll.swipeUp(velocity: .fast)
             scroll.swipeDown(velocity: .fast); scroll.swipeDown(velocity: .fast)
@@ -87,7 +96,7 @@ final class MoonFocusUITests: XCTestCase {
         tab("Explore")
         XCTAssertTrue(app.staticTexts["Go beyond the charts"].waitForExistence(timeout: 10))
         sleep(3)
-        measure(metrics: [XCTHitchMetric(application: app), XCTCPUMetric(application: app), XCTMemoryMetric(application: app)], options: options) {
+        measure(metrics: scrollMetrics(), options: options) {
             let scroll = app.scrollViews.firstMatch
             scroll.swipeUp(velocity: .fast); scroll.swipeUp(velocity: .fast)
             scroll.swipeDown(velocity: .fast); scroll.swipeDown(velocity: .fast)
