@@ -35,7 +35,8 @@ final class DeezerProviderTests: XCTestCase {
     func testNotReadableTrackIsUnavailable() async throws {
         let json = #"{"id":1,"title":"X","duration":10,"preview":"https://cdn/p.mp3","readable":false,"artist":{"id":2,"name":"A"}}"#
         let (p, _) = provider(["track/1": (200, json)])
-        XCTAssertFalse(try await p.track(id: "1").isPlayable)
+        let t = try await p.track(id: "1")
+        XCTAssertFalse(t.isPlayable)
     }
 
     func testMalformedItemsAreDroppedNotFatal() async throws {

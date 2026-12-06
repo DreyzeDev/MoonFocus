@@ -41,18 +41,21 @@ final class LyricsTests: XCTestCase {
     func testClientFallsBackToPlain() async throws {
         let http = MockHTTP()
         http.routes["api/get"] = (200, #"{"plainLyrics":"just words","syncedLyrics":null}"#)
-        XCTAssertEqual(try await LRCLIBClient(http: http).lyrics(for: makeTrack(1)), .plain("just words"))
+        let r = try await LRCLIBClient(http: http).lyrics(for: makeTrack(1))
+        XCTAssertEqual(r, .plain("just words"))
     }
 
     func testClientUnavailableWhenNothingFound() async throws {
         let http = MockHTTP() // everything 404
-        XCTAssertEqual(try await LRCLIBClient(http: http).lyrics(for: makeTrack(1)), .unavailable)
+        let r = try await LRCLIBClient(http: http).lyrics(for: makeTrack(1))
+        XCTAssertEqual(r, .unavailable)
     }
 
     func testClientInstrumental() async throws {
         let http = MockHTTP()
         http.routes["api/get"] = (200, #"{"instrumental":true,"plainLyrics":"","syncedLyrics":""}"#)
-        XCTAssertEqual(try await LRCLIBClient(http: http).lyrics(for: makeTrack(1)), .instrumental)
+        let r = try await LRCLIBClient(http: http).lyrics(for: makeTrack(1))
+        XCTAssertEqual(r, .instrumental)
     }
 
     func testClientSurfacesServerErrors() async {
