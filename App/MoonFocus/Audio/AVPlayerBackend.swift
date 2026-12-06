@@ -11,6 +11,7 @@ final class AVPlayerBackend: AudioBackend {
     private var statusObservation: NSKeyValueObservation?
     private var bufferObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var failureObserver: NSObjectProtocol?
     private var startAt: TimeInterval = 0
 
     init() {
@@ -39,6 +40,10 @@ final class AVPlayerBackend: AudioBackend {
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.onEvent?(.finished) }
+        }
+        failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] note in
+            let message = (note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription ?? "Playback stopped unexpectedly."
+            Task { @MainActor in self?.onEvent?(.failed(message)) }
         }
         player.replaceCurrentItem(with: item)
     }
@@ -77,5 +82,7 @@ final class AVPlayerBackend: AudioBackend {
         bufferObservation = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+        failureObserver = nil
     }
 }

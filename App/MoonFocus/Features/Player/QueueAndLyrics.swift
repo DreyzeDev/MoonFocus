@@ -130,10 +130,10 @@ struct SyncedLyrics: View {
     let canSync: Bool
     @State private var isUserScrolling = false
     @State private var resumeTask: Task<Void, Never>?
+    @State private var active: Int?
 
     var body: some View {
         let pb = app.playback
-        let active = canSync ? LRCParser.currentIndex(in: lines, at: pb.currentTime) : nil
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.l) {
@@ -171,7 +171,24 @@ struct SyncedLyrics: View {
                 withAnimation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.45))) { proxy.scrollTo(new, anchor: .center) }
             }
         }
+        .background { LyricIndexProbe(lines: lines, enabled: canSync, active: $active) }
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
                                      .init(color: .black, location: 0.92), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+/// Reads the 4 Hz playback clock on behalf of `SyncedLyrics`, and only writes to its binding when the
+/// highlighted line actually changes, so the lyric list re-renders once per line instead of every tick.
+private struct LyricIndexProbe: View {
+    @Environment(AppModel.self) private var app
+    let lines: [LyricLine]
+    let enabled: Bool
+    @Binding var active: Int?
+
+    var body: some View {
+        let index = enabled ? LRCParser.currentIndex(in: lines, at: app.playback.currentTime) : nil
+        Color.clear.frame(width: 0, height: 0)
+            .onAppear { if active != index { active = index } }
+            .onChange(of: index) { _, new in active = new }
     }
 }

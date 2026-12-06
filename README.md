@@ -51,3 +51,16 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 - **No** crossfade or equalizer (needs an AVAudioEngine pipeline), accounts/sync backend, followers/public playlists, podcasts, track comments, user uploads, "independent artist" tagging, downloads of catalogue content, premium/subscription features. None are faked in the UI.
 - **Artwork request cancellation**: image loads are de-duplicated and cached but not cancelled when a view disappears.
 - No app icon yet; not tested with VoiceOver/Dynamic Type on a device; performance (60 fps) unmeasured.
+
+
+## Phase 3 notes (verification & stabilisation)
+
+- Artwork loading is cancellable and de-duplicated: one fetch per URL (shared across sizes), one decode per size,
+  work is cancelled when the last view waiting on it disappears.
+- 4 Hz playback-clock updates are isolated into small views (mini-player bar, scrubber, Home progress, lyric index)
+  so they no longer re-render whole screens.
+- First launch shows a discovery hero (play charting tracks, pick a genre, import files) built only from provider data.
+- Audio session is activated when playback starts, re-applied after a media-services reset, and mid-playback
+  item failures are reported.
+- `docs/REAL_DEVICE_TEST_CHECKLIST.md` lists everything that needs a physical iPhone. **None of it is verified yet.**
+- CI: Codemagic runs MoonCore tests + unsigned device build, and the UI tests on the iOS 26 and iOS 18 simulators on every push to `claude/*`.

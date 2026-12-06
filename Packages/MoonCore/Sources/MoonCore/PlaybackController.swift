@@ -291,7 +291,7 @@ public final class PlaybackController {
             if wantsToPlay, let t = current { onTrackStarted?(t) }
             publishNowPlaying()
         case .progress(let t):
-            if state == .playing || state == .paused { currentTime = t }
+            if (state == .playing || state == .paused), t != currentTime { currentTime = t }
         case .buffering(let b):
             isBuffering = b
         case .finished:

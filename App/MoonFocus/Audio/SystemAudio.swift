@@ -11,6 +11,7 @@ final class SystemAudio: NowPlayingSink {
     private var artworkURL: URL?
     private var artwork: MPMediaItemArtwork?
     private var artworkTask: Task<Void, Never>?
+    private var sessionIsActive = false
 
     func attach(to controller: PlaybackController) {
         self.controller = controller
@@ -23,12 +24,19 @@ final class SystemAudio: NowPlayingSink {
     private func configureSession() {
         let session = AVAudioSession.sharedInstance()
         do {
+            // Only the category is set at launch. The session is activated when playback actually starts,
+            // so merely opening the app does not interrupt music playing from another app.
             try session.setCategory(.playback, mode: .default, policy: .longFormAudio, options: [])
-            try session.setActive(true)
         } catch {
             // Falls back to the default category; playback still works in the foreground.
             print("Audio session setup failed: \(error)")
         }
+    }
+
+    private func activateSessionIfNeeded() {
+        guard !sessionIsActive else { return }
+        do { try AVAudioSession.sharedInstance().setActive(true); sessionIsActive = true }
+        catch { print("Audio session activation failed: \(error)") }
     }
 
     private func observeNotifications() {
@@ -37,6 +45,14 @@ final class SystemAudio: NowPlayingSink {
             let typeValue = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let optionValue = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
             MainActor.assumeIsolated { self?.handleInterruption(typeValue, optionValue) }
+        })
+        observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            // The audio daemon restarted: every session setting is lost and must be re-applied.
+            MainActor.assumeIsolated {
+                self?.sessionIsActive = false
+                self?.configureSession()
+                self?.activateSessionIfNeeded()
+            }
         })
         observers.append(nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reasonValue = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
@@ -52,10 +68,11 @@ final class SystemAudio: NowPlayingSink {
         guard let typeValue, let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
         switch type {
         case .began:
+            sessionIsActive = false
             controller?.handleInterruption(.began)
         case .ended:
             let options = AVAudioSession.InterruptionOptions(rawValue: optionValue ?? 0)
-            if options.contains(.shouldResume) { try? AVAudioSession.sharedInstance().setActive(true) }
+            if options.contains(.shouldResume) { sessionIsActive = false; activateSessionIfNeeded() }
             controller?.handleInterruption(.ended(shouldResume: options.contains(.shouldResume)))
         @unknown default: break
         }
@@ -101,6 +118,7 @@ final class SystemAudio: NowPlayingSink {
             center.playbackState = .stopped
             return
         }
+        if state.isPlaying { activateSessionIfNeeded() }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: state.track.title,
             MPMediaItemPropertyArtist: state.track.artistName,

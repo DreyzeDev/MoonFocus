@@ -150,14 +150,7 @@ struct MiniPlayer: View {
                 .accessibilityLabel("Next track")
             }
             .padding(.horizontal, Spacing.m).padding(.vertical, 8)
-            .background(alignment: .bottom) {
-                GeometryReader { geo in
-                    Capsule().fill(app.palette.primary.opacity(0.9))
-                        .frame(width: max(0, geo.size.width * pb.progress), height: 2)
-                        .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, Spacing.l)
-                }
-                .accessibilityHidden(true)
-            }
+            .background(alignment: .bottom) { MiniProgressBar() }
             .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
             .contentShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
             .onTapGesture(perform: onTap)
@@ -167,5 +160,18 @@ struct MiniPlayer: View {
             .accessibilityAction(named: "Open player", onTap)
             .accessibilityIdentifier("miniPlayer")
         }
+    }
+}
+
+/// Isolated so the 4 Hz playback-time updates only re-render this 2 pt bar, not the whole mini player.
+private struct MiniProgressBar: View {
+    @Environment(AppModel.self) private var app
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(app.palette.primary.opacity(0.9))
+                .frame(width: max(0, geo.size.width * app.playback.progress), height: 2)
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, Spacing.l)
+        }
+        .accessibilityHidden(true)
     }
 }

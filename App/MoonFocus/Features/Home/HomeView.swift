@@ -6,6 +6,8 @@ final class HomeModel {
     var charts: LoadState<Charts> = .idle
     var releases: LoadState<[Album]> = .idle
     var mixes: [Mix] = []
+    /// Genre entry points for the first-launch screen (real provider genres; empty if unavailable).
+    var genres: [Genre] = []
     private var loadedSeedSignature = ""
 
     func load(app: AppModel, force: Bool = false) async {
@@ -16,7 +18,9 @@ final class HomeModel {
         if releases.value == nil || force { releases = .loading }
         async let c = Self.fetch { try await provider.charts(genreID: nil) }
         async let r = Self.fetch { try await provider.newReleases() }
-        let (cr, rr) = await (c, r)
+        async let g = Self.fetch { try await (app.provider(with: .genres) ?? provider).genres() }
+        let (cr, rr, gr) = await (c, r, g)
+        genres = gr.mapSuccess { Array($0.prefix(14)) } ?? genres
         charts = cr.mapSuccess { LoadState<Charts>.loaded($0) } ?? .failed(Self.message(cr))
         releases = rr.mapSuccess { LoadState<[Album]>.loaded($0) } ?? .failed(Self.message(rr))
         await loadMixes(app: app)
@@ -51,6 +55,7 @@ struct HomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Spacing.xl) {
                 header
+                welcome
                 continueListening
                 recentlyPlayed
                 mixes
@@ -94,7 +99,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(track.title).font(AppFont.headline).foregroundStyle(Theme.textPrimary).lineLimit(2)
                             Text(track.artistName).font(AppFont.subhead).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                            ProgressView(value: app.playback.progress).tint(app.palette.primary)
+                            ContinueProgress()
                         }
                         Image(systemName: "chevron.up").foregroundStyle(Theme.textSecondary)
                     }
@@ -139,9 +144,71 @@ struct HomeView: View {
                     }
                 }
             }
-        } else if app.library.history.isEmpty && app.library.likedTracks.isEmpty {
-            EmptyStateView(symbol: "sparkles", title: "Your mixes will appear here",
-                           message: "Play or like a few tracks and MoonFocus builds mixes around the artists you love.")
+        }
+    }
+
+    private var isFirstRun: Bool {
+        app.library.history.isEmpty && app.library.likedTracks.isEmpty && app.playback.current == nil
+    }
+
+    /// First-launch entry points. Everything shown comes from the provider (charts, genres);
+    /// nothing is invented, and the 30-second-preview limit is stated up front.
+    @ViewBuilder private var welcome: some View {
+        if isFirstRun {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    Text("Start listening").font(AppFont.title).foregroundStyle(Theme.textPrimary)
+                    Text("Play what's charting right now, or pick a genre. Songs from the catalogue play as 30-second previews; files you import play in full.")
+                        .font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
+                    HStack(spacing: Spacing.m) {
+                        if let tracks = model.charts.value?.tracks, !tracks.isEmpty {
+                            Button { app.play(Array(tracks.prefix(25))) } label: {
+                                Label("Play top tracks", systemImage: "play.fill").font(AppFont.headline)
+                                    .padding(.horizontal, Spacing.l).padding(.vertical, 12)
+                                    .glass(in: Capsule(), tint: app.palette.primary, interactive: true)
+                            }
+                            .buttonStyle(PressableStyle(scale: 0.97))
+                            .accessibilityIdentifier("welcomePlay")
+                            Button { app.play(Array(tracks.prefix(25)), shuffle: true) } label: {
+                                Label("Shuffle", systemImage: "shuffle").font(AppFont.headline)
+                                    .padding(.horizontal, Spacing.l).padding(.vertical, 12)
+                                    .glass(in: Capsule(), interactive: true)
+                            }
+                            .buttonStyle(PressableStyle(scale: 0.97))
+                        } else if model.charts.isLoading {
+                            ProgressView().padding(.vertical, 12)
+                        }
+                        Button { app.selectedTab = .library } label: {
+                            Label("Import files", systemImage: "folder.badge.plus").font(AppFont.subhead)
+                                .padding(.horizontal, Spacing.m).padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .padding(Spacing.l)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
+                .padding(.horizontal, Spacing.page)
+
+                if !model.genres.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.m) {
+                        SectionHeader(title: "Pick a genre", subtitle: "Charts for each style")
+                        HorizontalShelf {
+                            ForEach(model.genres) { g in
+                                NavigationLink(value: Route.genre(g)) {
+                                    Text(g.name).font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                                        .padding(.horizontal, Spacing.l).padding(.vertical, 12)
+                                        .glass(in: Capsule(), interactive: true)
+                                }
+                                .buttonStyle(PressableStyle(scale: 0.96))
+                            }
+                        }
+                    }
+                }
+                Text("Mixes made from your favourite artists appear here after you play or like a few tracks.")
+                    .font(AppFont.caption).foregroundStyle(Theme.textTertiary).padding(.horizontal, Spacing.page)
+            }
         }
     }
 
@@ -281,4 +348,10 @@ struct MixView: View {
     var body: some View {
         TrackListScreen(title: mix.title, subtitle: mix.subtitle, artworkURL: mix.artworkURL, tracks: mix.tracks)
     }
+}
+
+/// Isolated so playback-time ticks only re-render the thin progress bar, not the whole Home screen.
+private struct ContinueProgress: View {
+    @Environment(AppModel.self) private var app
+    var body: some View { ProgressView(value: app.playback.progress).tint(app.palette.primary) }
 }

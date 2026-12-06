@@ -3,13 +3,29 @@ import MoonCore
 import SwiftUI
 import UIKit
 
-/// Downsampling image pipeline: memory cache (cost-limited) over URLCache's disk cache,
-/// with in-flight de-duplication so a screen of identical covers triggers one request.
+/// Downsampling image pipeline: memory cache (cost-limited) over URLCache's disk cache.
+///
+/// Requests are coalesced and reference-counted at two levels:
+///  - one network/disk fetch per URL, however many sizes or views want it;
+///  - one decode per URL+size bucket.
+/// When the last view waiting on a request goes away (cell scrolled off-screen, screen popped),
+/// the underlying work is cancelled, so fast scrolling does not build a backlog of obsolete loads.
 actor ImageLoader {
     static let shared = ImageLoader()
 
+    /// Work shared by several waiters. Each waiter holds a token; the task is cancelled when the last one leaves.
+    private final class Flights<T: Sendable>: @unchecked Sendable {
+        struct Entry { let task: Task<T, Never>; var waiters: Set<UUID> }
+        var entries: [String: Entry] = [:]
+    }
+
     private let cache = NSCache<NSString, UIImage>()
-    private var inflight: [String: Task<UIImage?, Never>] = [:]
+    private let imageFlights = Flights<UIImage?>()
+    private let dataFlights = Flights<Data?>()
+
+    /// Diagnostics for tests and the Settings cache screen.
+    private(set) var networkFetchCount = 0
+    private(set) var cancelledCount = 0
 
     init() { cache.totalCostLimit = 80 * 1024 * 1024 }
 
@@ -23,33 +39,71 @@ actor ImageLoader {
             if let hit = cache.object(forKey: "\(url.absoluteString)#\(larger)" as NSString) { return hit }
             larger += 100
         }
-        if let task = inflight[key] { return await task.value }
-
-        let task = Task.detached(priority: .userInitiated) { () -> UIImage? in
-            let resolved = LocalFileLocator.resolve(url)
-            let data: Data?
-            if resolved.isFileURL {
-                data = try? Data(contentsOf: resolved)
-            } else {
-                var request = URLRequest(url: resolved)
-                request.cachePolicy = .returnCacheDataElseLoad
-                request.timeoutInterval = 20
-                data = try? await URLSession.shared.data(for: request).0
+        return await run(imageFlights, key: key) {
+            Task.detached(priority: .userInitiated) { () -> UIImage? in
+                guard let data = await self.run(self.dataFlights, key: url.absoluteString, start: { Self.fetchTask(url, owner: self) }) else { return nil }
+                if Task.isCancelled { return nil }
+                guard let image = ImageLoader.downsample(data, maxPixel: CGFloat(bucket)) else { return nil }
+                await self.store(image, key: key)
+                return image
             }
-            guard let data else { return nil }
-            return ImageLoader.downsample(data, maxPixel: CGFloat(bucket))
         }
-        inflight[key] = task
-        let image = await task.value
-        inflight[key] = nil
-        if let image {
-            let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
-            cache.setObject(image, forKey: key as NSString, cost: cost)
+    }
+
+    // MARK: Flights
+
+    private func run<T: Sendable>(_ flights: Flights<T>, key: String, start: () -> Task<T, Never>) async -> T {
+        let token = UUID()
+        let task: Task<T, Never>
+        if var entry = flights.entries[key] {
+            entry.waiters.insert(token)
+            flights.entries[key] = entry
+            task = entry.task
+        } else {
+            task = start()
+            flights.entries[key] = Flights<T>.Entry(task: task, waiters: [token])
         }
-        return image
+        let value = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { await self.leave(flights, key: key, token: token) }
+        }
+        leave(flights, key: key, token: token)
+        return value
+    }
+
+    private func leave<T: Sendable>(_ flights: Flights<T>, key: String, token: UUID) {
+        guard var entry = flights.entries[key], entry.waiters.remove(token) != nil else { return }
+        if entry.waiters.isEmpty {
+            flights.entries[key] = nil
+            entry.task.cancel()
+            cancelledCount += 1
+        } else {
+            flights.entries[key] = entry
+        }
+    }
+
+    private func store(_ image: UIImage, key: String) {
+        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+        cache.setObject(image, forKey: key as NSString, cost: cost)
+    }
+
+    private func noteFetch() { networkFetchCount += 1 }
+
+    private nonisolated static func fetchTask(_ url: URL, owner: ImageLoader) -> Task<Data?, Never> {
+        Task.detached(priority: .userInitiated) { () -> Data? in
+            let resolved = LocalFileLocator.resolve(url)
+            if resolved.isFileURL { return try? Data(contentsOf: resolved) }
+            await owner.noteFetch()
+            var request = URLRequest(url: resolved)
+            request.cachePolicy = .returnCacheDataElseLoad
+            request.timeoutInterval = 20
+            return try? await URLSession.shared.data(for: request).0
+        }
     }
 
     func clearMemory() { cache.removeAllObjects() }
+    func stats() -> (fetches: Int, cancelled: Int) { (networkFetchCount, cancelledCount) }
 
     nonisolated static func downsample(_ data: Data, maxPixel: CGFloat) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary

@@ -69,6 +69,7 @@ final class AppModel {
     @ObservationIgnored private let backend = AVPlayerBackend()
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var paletteURL: URL?
+    @ObservationIgnored private var paletteTask: Task<Void, Never>?
 
     init() {
         CacheManager.configureURLCache()
@@ -158,8 +159,9 @@ final class AppModel {
         guard url != paletteURL else { return }
         paletteURL = url
         guard let url else { palette = .neutral; return }
-        Task {
-            guard let image = await ImageLoader.shared.image(for: url, maxPixel: 48), paletteURL == url else { return }
+        paletteTask?.cancel()
+        paletteTask = Task {
+            guard let image = await ImageLoader.shared.image(for: url, maxPixel: 48), !Task.isCancelled, paletteURL == url else { return }
             let p = ArtworkPalette.extract(from: image)
             withAnimation(.easeInOut(duration: 0.6)) { palette = p }
         }

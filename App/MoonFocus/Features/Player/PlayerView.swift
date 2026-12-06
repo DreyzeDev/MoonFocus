@@ -13,7 +13,6 @@ struct PlayerView: View {
 
     @State private var page: PlayerPage = .artwork
     @State private var dragOffset: CGFloat = 0
-    @State private var scrubValue: Double?
 
     var body: some View {
         let pb = app.playback
@@ -114,22 +113,7 @@ struct PlayerView: View {
         }
     }
 
-    private var scrubber: some View {
-        let pb = app.playback
-        let shown = scrubValue ?? pb.currentTime
-        return VStack(spacing: 6) {
-            ScrubSlider(value: Binding(get: { scrubValue ?? pb.currentTime }, set: { scrubValue = $0 }),
-                        range: 0...max(pb.duration, 1), tint: Theme.textPrimary) { editing in
-                if !editing, let v = scrubValue { pb.seek(to: v); scrubValue = nil }
-            }
-            HStack {
-                Text(Format.time(shown)).font(AppFont.mono).foregroundStyle(Theme.textSecondary)
-                Spacer()
-                Text("-" + Format.time(max(pb.duration - shown, 0))).font(AppFont.mono).foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityHidden(true)
-        }
-    }
+    private var scrubber: some View { PlayerScrubber() }
 
     private var transport: some View {
         let pb = app.playback
@@ -299,4 +283,28 @@ struct SystemVolumeSlider: UIViewRepresentable {
         return v
     }
     func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+}
+
+/// Owns the scrub state and is the only player subview that reads `currentTime`, so the artwork,
+/// title and controls are not re-rendered on every playback tick.
+private struct PlayerScrubber: View {
+    @Environment(AppModel.self) private var app
+    @State private var scrubValue: Double?
+
+    var body: some View {
+        let pb = app.playback
+        let shown = scrubValue ?? pb.currentTime
+        VStack(spacing: 6) {
+            ScrubSlider(value: Binding(get: { scrubValue ?? pb.currentTime }, set: { scrubValue = $0 }),
+                        range: 0...max(pb.duration, 1), tint: Theme.textPrimary) { editing in
+                if !editing, let v = scrubValue { pb.seek(to: v); scrubValue = nil }
+            }
+            HStack {
+                Text(Format.time(shown)).font(AppFont.mono).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text("-" + Format.time(max(pb.duration - shown, 0))).font(AppFont.mono).foregroundStyle(Theme.textSecondary)
+            }
+            .accessibilityHidden(true)
+        }
+    }
 }
