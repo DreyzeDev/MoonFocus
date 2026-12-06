@@ -10,7 +10,7 @@ enum AudioSessionManager {
     private(set) static var isActive = false
 
     static func configure() {
-        do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio, options: []) }
+        do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []) }
         catch { print("Audio session setup failed: \(error)") }
     }
 
