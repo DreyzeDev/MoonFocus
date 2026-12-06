@@ -58,12 +58,13 @@ final class MoonFocusUITests: XCTestCase {
     /// Waits for the mini-player toggle to read "Pause" (i.e. AVPlayer really started) and, if it never does,
     /// fails with the app's own playback state so the cause is visible in the CI log.
     private func waitUntilPlaying(_ toggle: XCUIElement, timeout: TimeInterval = 40) {
+        let mini = app.otherElements["miniPlayer"]
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if toggle.exists, toggle.label == "Pause" { return }
             Thread.sleep(forTimeInterval: 0.5)
         }
-        XCTFail("Playback never started. exists=\(toggle.exists) label=\(toggle.exists ? toggle.label : "-") value=\(toggle.exists ? String(describing: toggle.value) : "-")")
+        XCTFail("Playback never started. miniPlayer exists=\(mini.exists) value=\(mini.exists ? String(describing: mini.value) : "-") toggle exists=\(toggle.exists) label=\(toggle.exists ? toggle.label : "-")")
     }
 
     // MARK: First launch

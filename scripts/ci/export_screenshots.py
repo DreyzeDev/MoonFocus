@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
-"""Export XCTAttachment screenshots from an .xcresult and print them as base64 JPEGs in the CI log,
-so they can be read back from the job log (artifact downloads aren't always reachable)."""
-import base64, json, os, subprocess, sys, glob
+"""Export XCTAttachment screenshots from an .xcresult as JPEGs (one per unique name).
+Never aborts on a single bad image; everything it does is printed so shots.log explains gaps."""
+import json, os, re, shutil, subprocess, sys
 
 xcresult, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
-subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", xcresult, "--output-path", out], check=True)
+r = subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", xcresult, "--output-path", out],
+                   capture_output=True, text=True)
+print("export rc", r.returncode, r.stderr[-500:], flush=True)
 manifest = json.load(open(os.path.join(out, "manifest.json")))
-print("manifest tests:", [(t.get("testIdentifier"), len(t.get("attachments", []))) for t in manifest], flush=True)
-items = []
-for test in manifest:
-    for att in test.get("attachments", []):
-        items.append((att.get("suggestedHumanReadableName") or att["exportedFileName"], att["exportedFileName"]))
 seen = set()
-for name, fname in items:
-    import re
-    base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}.*$", "", name)
-    if base in seen: continue
-    seen.add(base)
-    src = os.path.join(out, fname)
-    dst = os.path.join(out, base + ".jpg")
-    subprocess.run(["sips", "-Z", "760", "-s", "format", "jpeg", "-s", "formatOptions", "55", src, "--out", dst],
-                   check=True, stdout=subprocess.DEVNULL)
-    print("@@SHOT", base, flush=True)
-    print(base64.b64encode(open(dst, "rb").read()).decode(), flush=True)
-    print("@@END", flush=True)
+for test in manifest:
+    atts = test.get("attachments", [])
+    print("test", test.get("testIdentifier"), "attachments", len(atts), flush=True)
+    for att in atts:
+        name = att.get("suggestedHumanReadableName") or att["exportedFileName"]
+        base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}.*$", "", name)
+        if base in seen:
+            continue
+        seen.add(base)
+        src = os.path.join(out, att["exportedFileName"])
+        dst = os.path.join(out, base + ".jpg")
+        res = subprocess.run(["sips", "-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "70", src, "--out", dst],
+                             capture_output=True, text=True)
+        if res.returncode != 0 or not os.path.exists(dst):
+            print("sips failed for", base, res.stderr[-200:], flush=True)
+            ext = os.path.splitext(src)[1] or ".png"
+            shutil.copy(src, os.path.join(out, base + ext))
+        else:
+            print("ok", base, flush=True)

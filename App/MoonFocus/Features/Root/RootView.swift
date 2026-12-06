@@ -145,7 +145,6 @@ struct MiniPlayer: View {
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
-                    .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none")" : "")
                     .accessibilityIdentifier("miniPlayPause")
                 }
                 Button { Haptics.tap(); pb.next() } label: {
@@ -163,6 +162,7 @@ struct MiniPlayer: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Now playing: \(track.title) by \(track.artistName)")
             .accessibilityAction(named: "Open player", onTap)
+            .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none")" : "")
             .accessibilityIdentifier("miniPlayer")
         }
     }

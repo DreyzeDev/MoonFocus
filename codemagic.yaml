@@ -74,8 +74,10 @@ workflows:
       - test.log
       - build.log
       - shots/*.jpg
+      - shots/*.png
       - sim.log
       - perf.log
+      - shots.log
 
 
   moonfocus-ui-tests-ios18:
