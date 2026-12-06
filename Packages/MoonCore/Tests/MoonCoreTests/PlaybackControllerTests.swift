@@ -1,0 +1,168 @@
+import XCTest
+@testable import MoonCore
+
+@MainActor
+final class PlaybackControllerTests: XCTestCase {
+    var backend: MockBackend!
+    var controller: PlaybackController!
+
+    override func setUp() async throws {
+        backend = MockBackend()
+        controller = PlaybackController(backend: backend, resolver: PassthroughResolver())
+    }
+
+    private func start(_ n: Int = 3) async {
+        controller.play(tracks: (1...n).map { makeTrack($0) })
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        backend.emit(.ready(duration: 30))
+    }
+
+    func testPlayLoadsStreamAndStartsPlaying() async {
+        await start()
+        XCTAssertEqual(backend.loaded.first?.absoluteString, "https://audio/1.mp3")
+        XCTAssertTrue(backend.isPlaying)
+        XCTAssertEqual(controller.state, .playing)
+    }
+
+    func testPauseAndResume() async {
+        await start()
+        controller.pause()
+        XCTAssertFalse(backend.isPlaying)
+        XCTAssertEqual(controller.state, .paused)
+        controller.resume()
+        XCTAssertTrue(backend.isPlaying)
+        XCTAssertEqual(controller.state, .playing)
+    }
+
+    func testTrackFinishAdvancesToNext() async {
+        await start()
+        backend.emit(.finished)
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        XCTAssertEqual(controller.current?.remoteID, "2")
+    }
+
+    func testFinishingLastTrackStopsPlayback() async {
+        await start(1)
+        backend.emit(.finished)
+        XCTAssertNotEqual(controller.state, .playing)
+        XCTAssertFalse(backend.isPlaying)
+    }
+
+    func testPreviousRestartsWhenPastThreeSeconds() async {
+        await start()
+        controller.next()
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        backend.emit(.ready(duration: 30))
+        backend.emit(.progress(10))
+        controller.previous()
+        XCTAssertEqual(controller.current?.remoteID, "2")
+        XCTAssertEqual(backend.seeks.last, 0)
+    }
+
+    func testPreviousGoesBackWhenNearStart() async {
+        await start()
+        controller.next()
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        backend.emit(.ready(duration: 30))
+        controller.previous()
+        XCTAssertEqual(controller.current?.remoteID, "1")
+    }
+
+    func testInterruptionPausesAndResumesWhenSystemAllows() async {
+        await start()
+        controller.handleInterruption(.began)
+        XCTAssertEqual(controller.state, .paused)
+        controller.handleInterruption(.ended(shouldResume: true))
+        XCTAssertEqual(controller.state, .playing)
+    }
+
+    func testInterruptionDoesNotResumeWithoutShouldResume() async {
+        await start()
+        controller.handleInterruption(.began)
+        controller.handleInterruption(.ended(shouldResume: false))
+        XCTAssertEqual(controller.state, .paused)
+    }
+
+    func testInterruptionWhilePausedDoesNotAutoPlay() async {
+        await start()
+        controller.pause()
+        controller.handleInterruption(.began)
+        controller.handleInterruption(.ended(shouldResume: true))
+        XCTAssertEqual(controller.state, .paused)
+    }
+
+    func testHeadphonesUnplugPauses() async {
+        await start()
+        controller.handleOldDeviceUnavailable()
+        XCTAssertEqual(controller.state, .paused)
+    }
+
+    func testUnplayableTracksAreSkipped() async {
+        let tracks = [makeTrack(1, rights: .unavailable), makeTrack(2)]
+        controller.play(tracks: tracks)
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        XCTAssertEqual(controller.current?.remoteID, "2")
+        XCTAssertNotNil(controller.lastError)
+    }
+
+    func testAllTracksFailingEndsInFailedStateWithoutLooping() async {
+        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["deezer:1", "deezer:2", "deezer:3"]))
+        c.play(tracks: (1...3).map { makeTrack($0) })
+        let failed = await waitUntil { if case .failed = c.state { return true }; return false }
+        XCTAssertTrue(failed)
+        XCTAssertTrue(backend.loaded.isEmpty)
+    }
+
+    func testBackendErrorSurfaces() async {
+        await start(1)
+        backend.emit(.failed("boom"))
+        if case .failed(let m) = controller.state { XCTAssertEqual(m, "boom") } else { XCTFail("expected failed state") }
+    }
+
+    func testRestoreIsPausedAndResumeLoadsAtSavedPosition() async {
+        var q = PlayQueue(); q.set(tracks: (1...3).map { makeTrack($0) }, startAt: 1)
+        controller.restore(PlaybackSnapshot(queue: q, position: 12))
+        XCTAssertEqual(controller.state, .paused)
+        XCTAssertTrue(backend.loaded.isEmpty)
+        controller.resume()
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        XCTAssertEqual(backend.loaded.first?.absoluteString, "https://audio/2.mp3")
+        XCTAssertEqual(backend.seeks.first, 12)
+    }
+
+    func testSnapshotRoundTrip() async {
+        await start()
+        backend.emit(.progress(7))
+        let snap = controller.snapshot()
+        XCTAssertEqual(snap?.position, 7)
+        XCTAssertEqual(snap?.queue.current?.remoteID, "1")
+    }
+
+    func testStartedCallbackFiresOncePerTrack() async {
+        var started: [String] = []
+        controller.onTrackStarted = { started.append($0.id) }
+        await start()
+        XCTAssertEqual(started, ["deezer:1"])
+    }
+
+    func testNowPlayingReceivesState() async {
+        let np = MockNowPlaying()
+        controller.nowPlaying = np
+        await start()
+        XCTAssertEqual(np.last?.track.remoteID, "1")
+        XCTAssertEqual(np.last?.isPlaying, true)
+        controller.pause()
+        XCTAssertEqual(np.last?.isPlaying, false)
+    }
+
+    func testRepeatOneReplaysTrackOnFinish() async {
+        controller.play(tracks: [makeTrack(1), makeTrack(2)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        backend.emit(.ready(duration: 30))
+        controller.cycleRepeat(); controller.cycleRepeat() // off -> all -> one
+        XCTAssertEqual(controller.repeatMode, .one)
+        backend.emit(.finished)
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        XCTAssertEqual(controller.current?.remoteID, "1")
+    }
+}

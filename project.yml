@@ -1,0 +1,42 @@
+name: MoonFocus
+options:
+  bundleIdPrefix: dev.moonfocus
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  MoonCore:
+    path: Packages/MoonCore
+targets:
+  MoonFocus:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/MoonFocus
+    dependencies:
+      - package: MoonCore
+    info:
+      path: App/MoonFocus/Info.plist
+      properties:
+        CFBundleDisplayName: MoonFocus
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        NSPhotoLibraryUsageDescription: Choose a profile picture or playlist cover.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.moonfocus.app
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ENABLE_PREVIEWS: YES
+schemes:
+  MoonFocus:
+    build:
+      targets:
+        MoonFocus: all
+    run:
+      config: Debug

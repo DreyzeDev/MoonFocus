@@ -1,0 +1,161 @@
+import MoonCore
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var playerNamespace
+    @State private var visited: Set<AppTab> = [.home]
+
+    var body: some View {
+        @Bindable var app = app
+        ZStack {
+            Theme.background.ignoresSafeArea()
+
+            // Tabs stay alive once visited, so scroll position and navigation stacks survive tab switches.
+            ForEach(AppTab.allCases) { tab in
+                if visited.contains(tab) {
+                    tabContent(tab)
+                        .opacity(app.selectedTab == tab ? 1 : 0)
+                        .allowsHitTesting(app.selectedTab == tab)
+                        .accessibilityHidden(app.selectedTab != tab)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Spacing.s) {
+                if app.playback.current != nil && !app.isPlayerPresented {
+                    MiniPlayer(namespace: playerNamespace) { present() }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                FloatingTabBar(selection: $app.selectedTab)
+            }
+            .padding(.horizontal, Spacing.m)
+            .padding(.bottom, Spacing.xs)
+        }
+        .overlay(alignment: .top) {
+            if let toast = app.toast {
+                ToastView(text: toast).padding(.top, 8).transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .overlay {
+            if app.isPlayerPresented {
+                PlayerView(namespace: playerNamespace) { dismiss() }
+                    .transition(.move(edge: .bottom))
+                    .zIndex(10)
+            }
+        }
+        .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.toast)
+        .animation(Motion.respecting(reduceMotion, Motion.expand), value: app.isPlayerPresented)
+        .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.playback.current?.id)
+        .onChange(of: app.selectedTab) { _, tab in visited.insert(tab) }
+        .onChange(of: app.playback.current?.id) { _, _ in app.updatePalette() }
+        .sheet(item: $app.trackToAdd) { track in AddToPlaylistSheet(track: track) }
+    }
+
+    private func present() { Haptics.tap(); app.isPlayerPresented = true }
+    private func dismiss() { app.isPlayerPresented = false }
+
+    @ViewBuilder
+    private func tabContent(_ tab: AppTab) -> some View {
+        switch tab {
+        case .home: NavigationStack { HomeView() .appDestinations() }
+        case .explore: NavigationStack { ExploreView().appDestinations() }
+        case .search: NavigationStack { SearchView().appDestinations() }
+        case .library: NavigationStack { LibraryView().appDestinations() }
+        case .profile: NavigationStack { ProfileView().appDestinations() }
+        }
+    }
+}
+
+struct FloatingTabBar: View {
+    @Binding var selection: AppTab
+    @Namespace private var indicator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases) { tab in
+                Button {
+                    guard selection != tab else { return }
+                    Haptics.selection()
+                    withAnimation(Motion.respecting(reduceMotion, Motion.snappy)) { selection = tab }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: selection == tab ? tab.selectedSymbol : tab.symbol)
+                            .font(.system(size: 20, weight: .semibold))
+                            .symbolRenderingMode(.hierarchical)
+                        Text(tab.title).font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundStyle(selection == tab ? Color.accentColor : Theme.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background {
+                        if selection == tab {
+                            Capsule().fill(Color.accentColor.opacity(0.16))
+                                .matchedGeometryEffect(id: "indicator", in: indicator)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selection == tab ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(5)
+        .glassCapsule()
+    }
+}
+
+struct MiniPlayer: View {
+    @Environment(AppModel.self) private var app
+    let namespace: Namespace.ID
+    let onTap: () -> Void
+
+    var body: some View {
+        let pb = app.playback
+        if let track = pb.current {
+            HStack(spacing: Spacing.m) {
+                ArtworkView(url: track.artworkURL, cornerRadius: Radius.s, pixelSize: 44)
+                    .frame(width: 44, height: 44)
+                    .matchedGeometryEffect(id: "artwork", in: namespace)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title).font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Text(track.artistName).font(AppFont.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if pb.state == .loading || pb.isBuffering {
+                    ProgressView().frame(width: 40, height: 40)
+                } else {
+                    Button { Haptics.tap(); pb.togglePlayPause() } label: {
+                        Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title3).foregroundStyle(Theme.textPrimary).frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
+                }
+                Button { Haptics.tap(); pb.next() } label: {
+                    Image(systemName: "forward.fill").font(.body).foregroundStyle(Theme.textPrimary).frame(width: 36, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Next track")
+            }
+            .padding(.horizontal, Spacing.m).padding(.vertical, 8)
+            .background(alignment: .bottom) {
+                GeometryReader { geo in
+                    Capsule().fill(app.palette.primary.opacity(0.9))
+                        .frame(width: max(0, geo.size.width * pb.progress), height: 2)
+                        .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, Spacing.l)
+                }
+                .accessibilityHidden(true)
+            }
+            .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
+            .contentShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .onTapGesture(perform: onTap)
+            .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -20 { onTap() } })
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Now playing: \(track.title) by \(track.artistName)")
+            .accessibilityAction(named: "Open player", onTap)
+        }
+    }
+}
