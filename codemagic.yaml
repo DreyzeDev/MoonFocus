@@ -3,9 +3,9 @@
 #        -> choose "codemagic.yaml" -> pick the branch and start a build.
 workflows:
   moonfocus-build:
-    name: MoonFocus - tests + unsigned IPA
+    name: MoonFocus - tests + unsigned IPA + UI tests
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 60
     environment:
       xcode: latest
     triggering:
@@ -18,7 +18,7 @@ workflows:
       cancel_previous_builds: true
     scripts:
       - name: Toolchain versions
-        script: xcodebuild -version && swift --version
+        script: xcodebuild -version && swift --version && xcrun simctl list runtimes
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: MoonCore unit tests
@@ -42,34 +42,6 @@ workflows:
           cp -R build/Build/Products/Release-iphoneos/MoonFocus.app Payload/
           zip -qry MoonFocus-unsigned.ipa Payload
           ls -lh MoonFocus-unsigned.ipa
-    artifacts:
-      - MoonFocus-unsigned.ipa
-      - test.log
-      - build.log
-
-  moonfocus-ui-tests-ios26:
-    name: MoonFocus - UI tests on iOS 26 (latest Xcode) simulator
-    instance_type: mac_mini_m2
-    max_build_duration: 45
-    environment:
-      xcode: latest
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: "claude/*"
-          include: true
-          source: true
-      cancel_previous_builds: true
-    scripts:
-      - name: Toolchain and simulators
-        script: |
-          xcodebuild -version
-          xcrun simctl list runtimes
-      - name: Install XcodeGen
-        script: brew install xcodegen
-      - name: Generate Xcode project
-        script: xcodegen generate
       - name: Pick simulator
         script: |
           NAME=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+( Pro)? \(" | head -n 1 | sed -E 's/^ *(iPhone[^(]*[^ (]) *\(.*/\1/')
@@ -89,9 +61,13 @@ workflows:
         script: python3 scripts/ci/export_screenshots.py UITests.xcresult shots > shots.log || true
         ignore_failure: true
     artifacts:
+      - MoonFocus-unsigned.ipa
+      - test.log
+      - build.log
       - shots/*.jpg
       - sim.log
       - perf.log
+
 
   moonfocus-ui-tests-ios18:
     name: MoonFocus - UI tests on iOS 18 (Xcode 16.4) simulator
@@ -99,14 +75,6 @@ workflows:
     max_build_duration: 45
     environment:
       xcode: 16.4
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: "claude/*"
-          include: true
-          source: true
-      cancel_previous_builds: true
     scripts:
       - name: Toolchain and simulators
         script: |
