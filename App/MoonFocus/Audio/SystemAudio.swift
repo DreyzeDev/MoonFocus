@@ -3,6 +3,26 @@ import MediaPlayer
 import MoonCore
 import UIKit
 
+/// Owns activation of the shared audio session. The category is set at launch, but the session is only
+/// activated when a track is about to load, so opening the app never interrupts other apps' audio.
+@MainActor
+enum AudioSessionManager {
+    private(set) static var isActive = false
+
+    static func configure() {
+        do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio, options: []) }
+        catch { print("Audio session setup failed: \(error)") }
+    }
+
+    static func activateIfNeeded() {
+        guard !isActive else { return }
+        do { try AVAudioSession.sharedInstance().setActive(true); isActive = true }
+        catch { print("Audio session activation failed: \(error)") }
+    }
+
+    static func markInactive() { isActive = false }
+}
+
 /// Audio session, interruptions, route changes, Lock Screen metadata and remote commands.
 @MainActor
 final class SystemAudio: NowPlayingSink {
@@ -11,7 +31,6 @@ final class SystemAudio: NowPlayingSink {
     private var artworkURL: URL?
     private var artwork: MPMediaItemArtwork?
     private var artworkTask: Task<Void, Never>?
-    private var sessionIsActive = false
 
     func attach(to controller: PlaybackController) {
         self.controller = controller
@@ -21,23 +40,9 @@ final class SystemAudio: NowPlayingSink {
         configureRemoteCommands()
     }
 
-    private func configureSession() {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            // Only the category is set at launch. The session is activated when playback actually starts,
-            // so merely opening the app does not interrupt music playing from another app.
-            try session.setCategory(.playback, mode: .default, policy: .longFormAudio, options: [])
-        } catch {
-            // Falls back to the default category; playback still works in the foreground.
-            print("Audio session setup failed: \(error)")
-        }
-    }
+    private func configureSession() { AudioSessionManager.configure() }
 
-    private func activateSessionIfNeeded() {
-        guard !sessionIsActive else { return }
-        do { try AVAudioSession.sharedInstance().setActive(true); sessionIsActive = true }
-        catch { print("Audio session activation failed: \(error)") }
-    }
+    private func activateSessionIfNeeded() { AudioSessionManager.activateIfNeeded() }
 
     private func observeNotifications() {
         let nc = NotificationCenter.default
@@ -49,7 +54,7 @@ final class SystemAudio: NowPlayingSink {
         observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             // The audio daemon restarted: every session setting is lost and must be re-applied.
             MainActor.assumeIsolated {
-                self?.sessionIsActive = false
+                AudioSessionManager.markInactive()
                 self?.configureSession()
                 self?.activateSessionIfNeeded()
             }
@@ -68,11 +73,11 @@ final class SystemAudio: NowPlayingSink {
         guard let typeValue, let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
         switch type {
         case .began:
-            sessionIsActive = false
+            AudioSessionManager.markInactive()
             controller?.handleInterruption(.began)
         case .ended:
             let options = AVAudioSession.InterruptionOptions(rawValue: optionValue ?? 0)
-            if options.contains(.shouldResume) { sessionIsActive = false; activateSessionIfNeeded() }
+            if options.contains(.shouldResume) { AudioSessionManager.markInactive(); activateSessionIfNeeded() }
             controller?.handleInterruption(.ended(shouldResume: options.contains(.shouldResume)))
         @unknown default: break
         }

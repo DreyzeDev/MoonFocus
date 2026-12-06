@@ -85,22 +85,24 @@ final class MoonFocusUITests: XCTestCase {
         return metrics
     }
 
-    func testScrollingPerformanceInformational() throws {
+    private func scrollOnce() {
+        let scroll = app.scrollViews.firstMatch
+        scroll.swipeUp(velocity: .fast); scroll.swipeUp(velocity: .fast)
+        scroll.swipeDown(velocity: .fast); scroll.swipeDown(velocity: .fast)
+    }
+
+    func testHomeScrollingPerformanceInformational() throws {
         XCTAssertTrue(app.buttons["welcomePlay"].waitForExistence(timeout: 40) || app.staticTexts["Trending now"].waitForExistence(timeout: 5))
         let options = XCTMeasureOptions(); options.iterationCount = 3
-        measure(metrics: scrollMetrics(), options: options) {
-            let scroll = app.scrollViews.firstMatch
-            scroll.swipeUp(velocity: .fast); scroll.swipeUp(velocity: .fast)
-            scroll.swipeDown(velocity: .fast); scroll.swipeDown(velocity: .fast)
-        }
+        measure(metrics: scrollMetrics(), options: options) { scrollOnce() }
+    }
+
+    func testExploreScrollingPerformanceInformational() throws {
         tab("Explore")
         XCTAssertTrue(app.staticTexts["Go beyond the charts"].waitForExistence(timeout: 10))
-        sleep(3)
-        measure(metrics: scrollMetrics(), options: options) {
-            let scroll = app.scrollViews.firstMatch
-            scroll.swipeUp(velocity: .fast); scroll.swipeUp(velocity: .fast)
-            scroll.swipeDown(velocity: .fast); scroll.swipeDown(velocity: .fast)
-        }
+        sleep(4)
+        let options = XCTMeasureOptions(); options.iterationCount = 3
+        measure(metrics: scrollMetrics(), options: options) { scrollOnce() }
     }
 
     // MARK: Playback + player

@@ -28,6 +28,7 @@ final class AVPlayerBackend: AudioBackend {
     }
 
     func load(url: URL, startAt: TimeInterval) {
+        AudioSessionManager.activateIfNeeded()
         teardownItem()
         self.startAt = startAt
         let item = AVPlayerItem(url: url)
