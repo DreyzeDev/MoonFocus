@@ -36,7 +36,7 @@ final class AVPlayerBackend: AudioBackend {
 
     func load(url: URL, startAt: TimeInterval) {
         AudioSessionManager.activateIfNeeded()
-        onDebug?("load host=\(url.host ?? "local") file=\(url.lastPathComponent.prefix(24)) session=\(AudioSessionManager.isActive)")
+        onDebug?("load host=\(url.host ?? "local") file=\(url.lastPathComponent.prefix(24)) session=\(AudioSessionManager.isActive) route=\(AVAudioSession.sharedInstance().currentRoute.outputs.map { $0.portType.rawValue })")
         if ProcessInfo.processInfo.arguments.contains("-UITesting"), url.scheme?.hasPrefix("http") == true {
             // Diagnostic only: is the stream host reachable from this machine at all?
             var probe = URLRequest(url: url); probe.setValue("bytes=0-1", forHTTPHeaderField: "Range"); probe.timeoutInterval = 15
@@ -66,6 +66,15 @@ final class AVPlayerBackend: AudioBackend {
             Task { @MainActor in self?.onEvent?(.failed(message)) }
         }
         player.replaceCurrentItem(with: item)
+        if ProcessInfo.processInfo.arguments.contains("-UITesting") {
+            // Diagnostic only: what does AVFoundation think of the item a few seconds in?
+            Task { @MainActor [weak self, weak item] in
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                guard let self, let item else { return }
+                let ranges = item.loadedTimeRanges.count
+                self.onDebug?("snap +8s item.status=\(item.status.rawValue) err=\(item.error?.localizedDescription ?? "-") rate=\(self.player.rate) tcs=\(self.player.timeControlStatus.rawValue) ranges=\(ranges) keepUp=\(item.isPlaybackLikelyToKeepUp)")
+            }
+        }
     }
 
     private func statusChanged(_ item: AVPlayerItem) {
