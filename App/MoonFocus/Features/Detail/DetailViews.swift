@@ -224,6 +224,7 @@ struct ArtistView: View {
                     ForEach(albums) { a in
                         NavigationLink(value: Route.album(a)) { MediaCard(title: a.title, subtitle: a.releaseYear, artworkURL: a.artworkURL, width: 140) }
                             .buttonStyle(PressableStyle(scale: 0.96))
+                            .accessibilityIdentifier("albumCard")
                     }
                 }
             }

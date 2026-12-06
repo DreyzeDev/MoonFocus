@@ -166,3 +166,58 @@ final class PlaybackControllerTests: XCTestCase {
         XCTAssertEqual(controller.current?.remoteID, "1")
     }
 }
+
+@MainActor
+final class PlaybackRefreshAndEdgeTests: XCTestCase {
+    func testStaleStreamURLIsReplacedByResolvedURLBeforeLoading() async {
+        let backend = MockBackend()
+        let c = PlaybackController(backend: backend, resolver: RefreshingResolver())
+        var stale = makeTrack(1); stale.resolvedAt = Date(timeIntervalSinceNow: -3600)
+        c.play(tracks: [stale])
+        _ = await waitUntil { !backend.loaded.isEmpty }
+        XCTAssertEqual(backend.loaded.first?.absoluteString, "https://audio/fresh-1.mp3")
+    }
+
+    func testNextAtEndOfQueueStopsInsteadOfCrashing() async {
+        let backend = MockBackend()
+        let c = PlaybackController(backend: backend, resolver: PassthroughResolver())
+        c.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !backend.loaded.isEmpty }
+        backend.emit(.ready(duration: 30))
+        c.next()
+        XCTAssertFalse(c.isPlaying)
+        XCTAssertEqual(c.current?.remoteID, "1")
+    }
+
+    func testPlayEmptyListIsHarmless() {
+        let c = PlaybackController(backend: MockBackend(), resolver: PassthroughResolver())
+        c.play(tracks: [])
+        XCTAssertNil(c.current)
+        XCTAssertEqual(c.state, .idle)
+    }
+
+    func testSeekIsClampedToDuration() async {
+        let backend = MockBackend()
+        let c = PlaybackController(backend: backend, resolver: PassthroughResolver())
+        c.play(tracks: [makeTrack(1, duration: 100)])
+        _ = await waitUntil { !backend.loaded.isEmpty }
+        backend.emit(.ready(duration: 30))
+        c.seek(to: 9999)
+        XCTAssertEqual(c.currentTime, 30)
+        c.seek(to: -5)
+        XCTAssertEqual(c.currentTime, 0)
+    }
+
+    func testShuffleToggleKeepsCurrentTrackPlaying() async {
+        let backend = MockBackend()
+        let c = PlaybackController(backend: backend, resolver: PassthroughResolver())
+        c.play(tracks: (1...6).map { makeTrack($0) }, startAt: 2)
+        _ = await waitUntil { !backend.loaded.isEmpty }
+        c.toggleShuffle()
+        XCTAssertTrue(c.isShuffled)
+        XCTAssertEqual(c.current?.remoteID, "3")
+        c.toggleShuffle()
+        XCTAssertEqual(c.current?.remoteID, "3")
+        XCTAssertEqual(c.queue.order.map(\.remoteID), ["1", "2", "3", "4", "5", "6"])
+    }
+}

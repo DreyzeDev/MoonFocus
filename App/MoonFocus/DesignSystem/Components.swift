@@ -170,6 +170,7 @@ struct TrackRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(track.title), \(track.artistName)\(track.isPlayable ? "" : ", not available")")
             .accessibilityHint("Double tap to play")
+            .accessibilityIdentifier("trackRow")
             TrackMenu(track: track)
         }
         .opacity(track.isPlayable ? 1 : 0.5)

@@ -133,6 +133,7 @@ struct MiniPlayer: View {
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
+                    .accessibilityIdentifier("miniPlayPause")
                 }
                 Button { Haptics.tap(); pb.next() } label: {
                     Image(systemName: "forward.fill").font(.body).foregroundStyle(Theme.textPrimary).frame(width: 36, height: 40)
@@ -156,6 +157,7 @@ struct MiniPlayer: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Now playing: \(track.title) by \(track.artistName)")
             .accessibilityAction(named: "Open player", onTap)
+            .accessibilityIdentifier("miniPlayer")
         }
     }
 }

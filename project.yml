@@ -33,10 +33,27 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         ENABLE_PREVIEWS: YES
+  MoonFocusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: App/MoonFocusUITests
+    dependencies:
+      - target: MoonFocus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.moonfocus.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
 schemes:
   MoonFocus:
     build:
       targets:
         MoonFocus: all
+        MoonFocusUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - MoonFocusUITests

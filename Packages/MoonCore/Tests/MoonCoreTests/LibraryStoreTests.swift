@@ -105,3 +105,34 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(s.totalListeningSeconds, 90) // previews count as 30s each
     }
 }
+
+@MainActor
+final class LibraryPersistenceTests: XCTestCase {
+    func testAlbumsFollowsAndHistorySurviveReload() {
+        let store = MemoryStore()
+        let lib = LibraryStore(store: store)
+        let album = Album(provider: .deezer, remoteID: "1", title: "A", artistName: "X")
+        let artist = Artist(provider: .deezer, remoteID: "9", name: "X")
+        lib.toggleSaved(album); lib.toggleFollow(artist); lib.recordPlay(makeTrack(3))
+        let again = LibraryStore(store: store)
+        XCTAssertTrue(again.isSaved(album))
+        XCTAssertTrue(again.isFollowing(artist))
+        XCTAssertEqual(again.history.first?.track.remoteID, "3")
+    }
+
+    func testCorruptLibraryFileFallsBackToEmpty() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = JSONFileStore(directory: dir)
+        try Data("garbage".utf8).write(to: dir.appendingPathComponent("library.json"))
+        let lib = LibraryStore(store: store)
+        XCTAssertTrue(lib.likedTracks.isEmpty)
+        lib.toggleLike(makeTrack(1)) // still usable afterwards
+        XCTAssertEqual(LibraryStore(store: store).likedTracks.count, 1)
+    }
+
+    func testRegistryResolveUnknownProviderThrows() async {
+        let reg = ProviderRegistry()
+        do { _ = try await reg.resolve(makeTrack(1)); XCTFail() }
+        catch { XCTAssertEqual(error as? ProviderError, .trackUnavailable) }
+    }
+}

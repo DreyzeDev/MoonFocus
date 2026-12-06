@@ -151,6 +151,7 @@ struct PlayerView: View {
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("playerPlayPause")
             Button { Haptics.tap(); pb.next() } label: { Image(systemName: "forward.fill").font(.system(size: 30)).foregroundStyle(Theme.textPrimary).frame(width: 56, height: 56) }
                 .accessibilityLabel("Next track")
             Spacer()

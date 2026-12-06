@@ -72,7 +72,11 @@ final class AppModel {
 
     init() {
         CacheManager.configureURLCache()
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // UI tests launch with `-UITesting` and get an empty, throwaway data directory.
+        let isUITesting = ProcessInfo.processInfo.arguments.contains("-UITesting")
+        let support = (isUITesting
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("MoonFocusUITest-\(UUID().uuidString)", isDirectory: true)
+            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
             .appendingPathComponent("MoonFocus", isDirectory: true)
         let files = support.appendingPathComponent("Files", isDirectory: true)
         try? FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)

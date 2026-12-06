@@ -93,3 +93,13 @@ func waitUntil(timeout: TimeInterval = 2, _ condition: @MainActor () -> Bool) as
     }
     return condition()
 }
+
+/// Simulates a provider re-signing an expired stream URL.
+struct RefreshingResolver: TrackResolving {
+    func resolve(_ track: Track) async throws -> Track {
+        var t = track
+        t.streamURL = URL(string: "https://audio/fresh-\(track.remoteID).mp3")
+        t.resolvedAt = Date()
+        return t
+    }
+}
