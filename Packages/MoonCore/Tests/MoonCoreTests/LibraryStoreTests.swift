@@ -120,6 +120,24 @@ final class LibraryPersistenceTests: XCTestCase {
         XCTAssertEqual(again.history.first?.track.remoteID, "3")
     }
 
+    func testDebouncedModeCoalescesWritesUntilFlush() {
+        let store = MemoryStore()
+        let lib = LibraryStore(store: store, persistence: .debounced(milliseconds: 60_000))
+        for i in 1...5 { lib.recordPlay(makeTrack(i)) }
+        XCTAssertTrue(LibraryStore(store: store).history.isEmpty, "Nothing should be written before the debounce fires")
+        lib.flush()
+        XCTAssertEqual(LibraryStore(store: store).history.count, 5)
+    }
+
+    func testDebouncedModeWritesOnItsOwnAfterTheDelay() async throws {
+        let store = MemoryStore()
+        let lib = LibraryStore(store: store, persistence: .debounced(milliseconds: 20))
+        lib.toggleLike(makeTrack(7))
+        try await Task.sleep(nanoseconds: 600_000_000)
+        lib.flush() // also waits for any in-flight background write
+        XCTAssertEqual(LibraryStore(store: store).likedTracks.count, 1)
+    }
+
     func testCorruptLibraryFileFallsBackToEmpty() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let store = JSONFileStore(directory: dir)

@@ -31,7 +31,32 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
                 }
             }
             .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6) }
-            .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+    }
+}
+
+/// Groups nearby glass elements so iOS 26 renders them in one shared glass pass (and lets close shapes blend).
+/// On earlier systems it is a transparent pass-through.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content() }
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+}
+
+extension View {
+    /// Flat, opaque card surface for content. Glass is reserved for floating controls.
+    func cardSurface(radius: CGFloat = Radius.l) -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 

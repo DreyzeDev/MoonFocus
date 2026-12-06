@@ -85,7 +85,7 @@ struct SearchView: View {
                         NavigationLink(value: Route.genre(g)) {
                             Text(g.name).font(AppFont.headline).foregroundStyle(Theme.textPrimary)
                                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).padding(.horizontal, Spacing.l)
-                                .glass(in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous), interactive: true)
+                                .cardSurface()
                         }.buttonStyle(.plain)
                     }
                 }.padding(.horizontal, Spacing.page)

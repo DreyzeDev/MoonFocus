@@ -61,12 +61,22 @@ public final class LibraryStore {
     public var recordsHistory = true
     public static let historyLimit = 1000
 
+    /// How changes reach disk. `immediate` encodes and writes on the calling thread (simple, used by tests);
+    /// `debounced` coalesces bursts and writes on a background queue so the main thread never pays for
+    /// encoding a 1000-entry history on every track start. Call `flush()` when the app leaves the foreground.
+    public enum PersistenceMode: Sendable { case immediate, debounced(milliseconds: Int) }
+
     @ObservationIgnored private let store: KeyValueStore
     @ObservationIgnored private let key = "library"
     @ObservationIgnored private var likedIDs = Set<String>()
+    @ObservationIgnored private let mode: PersistenceMode
+    @ObservationIgnored private let writeQueue = DispatchQueue(label: "moonfocus.library.write", qos: .utility)
+    @ObservationIgnored private var pendingWrite: Task<Void, Never>?
+    @ObservationIgnored private var dirty = false
 
-    public init(store: KeyValueStore) {
+    public init(store: KeyValueStore, persistence: PersistenceMode = .immediate) {
         self.store = store
+        self.mode = persistence
         if let s = store.load(LibrarySnapshot.self, key: key) {
             likedTracks = s.likedTracks; savedAlbums = s.savedAlbums; followedArtists = s.followedArtists
             playlists = s.playlists; history = s.history
@@ -74,11 +84,42 @@ public final class LibraryStore {
         }
     }
 
-    private func persist() {
+    private func snapshot() -> LibrarySnapshot {
         var s = LibrarySnapshot()
         s.likedTracks = likedTracks; s.savedAlbums = savedAlbums; s.followedArtists = followedArtists
         s.playlists = playlists; s.history = history
-        try? store.save(s, key: key)
+        return s
+    }
+
+    private func persist() {
+        switch mode {
+        case .immediate:
+            try? store.save(snapshot(), key: key)
+        case .debounced(let ms):
+            dirty = true
+            pendingWrite?.cancel()
+            pendingWrite = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(max(ms, 0)) * 1_000_000)
+                guard !Task.isCancelled else { return }
+                self?.writeInBackground()
+            }
+        }
+    }
+
+    private func writeInBackground() {
+        guard dirty else { return }
+        dirty = false
+        let snap = UncheckedBox(snapshot()), store = store, key = key
+        writeQueue.async { try? store.save(snap.value, key: key) }
+    }
+
+    /// Writes any pending change right now and waits for it. Cheap when nothing is pending.
+    public func flush() {
+        pendingWrite?.cancel(); pendingWrite = nil
+        guard dirty else { writeQueue.sync {}; return }
+        dirty = false
+        let snap = snapshot(), store = store, key = key
+        writeQueue.sync { try? store.save(snap, key: key) }
     }
 
     // MARK: Favorites
@@ -199,3 +240,6 @@ public final class LibraryStore {
         }
     }
 }
+
+/// Carries a value across a queue hop; the value is an immutable snapshot that is never touched again by the sender.
+private struct UncheckedBox<T>: @unchecked Sendable { let value: T; init(_ v: T) { value = v } }

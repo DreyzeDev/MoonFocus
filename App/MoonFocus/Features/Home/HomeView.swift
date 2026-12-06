@@ -81,8 +81,8 @@ struct HomeView: View {
             }
             Spacer()
             NavigationLink(value: Route.settings) {
-                Image(systemName: "gearshape.fill").font(.title3).foregroundStyle(Theme.textPrimary)
-                    .frame(width: 44, height: 44).glass(in: Circle(), interactive: true)
+                Image(systemName: "gearshape").font(.title3).foregroundStyle(Theme.textSecondary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Settings")
         }
@@ -95,7 +95,7 @@ struct HomeView: View {
                 SectionHeader(title: "Continue listening")
                 Button { app.isPlayerPresented = true } label: {
                     HStack(spacing: Spacing.l) {
-                        ArtworkView(url: track.artworkURL, cornerRadius: Radius.m, pixelSize: 84).frame(width: 84, height: 84)
+                        ArtworkView(url: track.artworkURL, cornerRadius: Radius.m, pixelSize: 72).frame(width: 72, height: 72)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(track.title).font(AppFont.headline).foregroundStyle(Theme.textPrimary).lineLimit(2)
                             Text(track.artistName).font(AppFont.subhead).foregroundStyle(Theme.textSecondary).lineLimit(1)
@@ -104,7 +104,7 @@ struct HomeView: View {
                         Image(systemName: "chevron.up").foregroundStyle(Theme.textSecondary)
                     }
                     .padding(Spacing.m)
-                    .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
+                    .cardSurface(radius: Radius.l)
                     .padding(.horizontal, Spacing.page)
                 }
                 .buttonStyle(PressableStyle(scale: 0.98))
@@ -134,7 +134,7 @@ struct HomeView: View {
     @ViewBuilder private var mixes: some View {
         if !model.mixes.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                SectionHeader(title: "Made for you", subtitle: "Built from what you play and like")
+                SectionHeader(title: "Made for you")
                 HorizontalShelf {
                     ForEach(model.mixes) { mix in
                         NavigationLink(value: Route.mix(mix)) {
@@ -163,18 +163,14 @@ struct HomeView: View {
                     HStack(spacing: Spacing.m) {
                         if let tracks = model.charts.value?.tracks, !tracks.isEmpty {
                             Button { app.play(Array(tracks.prefix(25))) } label: {
-                                Label("Play top tracks", systemImage: "play.fill").font(AppFont.headline)
-                                    .padding(.horizontal, Spacing.l).padding(.vertical, 12)
-                                    .glass(in: Capsule(), tint: app.palette.primary, interactive: true)
+                                Label("Play top tracks", systemImage: "play.fill")
                             }
-                            .buttonStyle(PressableStyle(scale: 0.97))
+                            .buttonStyle(PrimaryButtonStyle())
                             .accessibilityIdentifier("welcomePlay")
                             Button { app.play(Array(tracks.prefix(25)), shuffle: true) } label: {
-                                Label("Shuffle", systemImage: "shuffle").font(AppFont.headline)
-                                    .padding(.horizontal, Spacing.l).padding(.vertical, 12)
-                                    .glass(in: Capsule(), interactive: true)
+                                Label("Shuffle", systemImage: "shuffle")
                             }
-                            .buttonStyle(PressableStyle(scale: 0.97))
+                            .buttonStyle(PrimaryButtonStyle(filled: false))
                         } else if model.charts.isLoading {
                             ProgressView().padding(.vertical, 12)
                         }
@@ -188,18 +184,18 @@ struct HomeView: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
+                .cardSurface(radius: Radius.xl)
                 .padding(.horizontal, Spacing.page)
 
                 if !model.genres.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.m) {
-                        SectionHeader(title: "Pick a genre", subtitle: "Charts for each style")
+                        SectionHeader(title: "Genres")
                         HorizontalShelf {
                             ForEach(model.genres) { g in
                                 NavigationLink(value: Route.genre(g)) {
                                     Text(g.name).font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                                         .padding(.horizontal, Spacing.l).padding(.vertical, 12)
-                                        .glass(in: Capsule(), interactive: true)
+                                        .background(Theme.surfaceRaised, in: Capsule())
                                 }
                                 .buttonStyle(PressableStyle(scale: 0.96))
                             }
@@ -229,7 +225,7 @@ struct HomeView: View {
         let top = Array(tracks.prefix(15))
         let columns = stride(from: 0, to: top.count, by: 3).map { Array(top[$0..<min($0 + 3, top.count)]) }
         return VStack(alignment: .leading, spacing: Spacing.m) {
-            SectionHeader(title: "Trending now", subtitle: "Charting right now")
+            SectionHeader(title: "Trending now")
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Spacing.l) {
                     ForEach(Array(columns.enumerated()), id: \.offset) { ci, group in
@@ -308,7 +304,7 @@ struct HomeView: View {
                 Image(systemName: "arrow.right.circle.fill").font(.title).foregroundStyle(Color.accentColor)
             }
             .padding(Spacing.l)
-            .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), interactive: true)
+            .cardSurface(radius: Radius.l)
             .padding(.horizontal, Spacing.page)
         }
         .buttonStyle(PressableStyle(scale: 0.98))
@@ -318,7 +314,7 @@ struct HomeView: View {
         let files = app.local.tracks
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                SectionHeader(title: "Your files", subtitle: "Full-length, available offline")
+                SectionHeader(title: "Your files")
                 HorizontalShelf {
                     ForEach(files.prefix(12)) { t in
                         Button { app.play(t, in: files) } label: { MediaCard(title: t.title, subtitle: t.artistName, artworkURL: t.artworkURL, width: 132) }

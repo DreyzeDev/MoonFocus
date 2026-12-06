@@ -87,7 +87,7 @@ final class AppModel {
         settings = AppSettings(store: store)
         local = LocalFilesProvider(store: store)
         registry = ProviderRegistry([local, DeezerProvider()])
-        library = LibraryStore(store: store)
+        library = LibraryStore(store: store, persistence: .debounced(milliseconds: 400))
         library.recordsHistory = settings.recordsHistory
         playback = PlaybackController(backend: backend, resolver: registry)
         let reg = registry
@@ -108,7 +108,7 @@ final class AppModel {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
-        if phase != .active { persistPlayback() }
+        if phase != .active { persistPlayback(); library.flush() }
     }
 
     func setRecordsHistory(_ on: Bool) {

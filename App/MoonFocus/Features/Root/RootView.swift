@@ -24,22 +24,24 @@ struct RootView: View {
             }
           }
           .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Spacing.s) {
-                if let toast = app.toast {
-                    ToastView(text: toast).transition(.move(edge: .bottom).combined(with: .opacity))
+            GlassGroup(spacing: 4) {
+                VStack(spacing: Spacing.s) {
+                    if let toast = app.toast {
+                        ToastView(text: toast).transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    if app.playback.current != nil && !app.isPlayerPresented {
+                        MiniPlayer(namespace: playerNamespace) { present() }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    FloatingTabBar(selection: $app.selectedTab)
                 }
-                if app.playback.current != nil && !app.isPlayerPresented {
-                    MiniPlayer(namespace: playerNamespace) { present() }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                FloatingTabBar(selection: $app.selectedTab)
             }
-            .padding(.horizontal, Spacing.m)
+            .padding(.horizontal, Spacing.l)
             .padding(.bottom, Spacing.xs)
-            .padding(.top, Spacing.l)
+            .padding(.top, Spacing.m)
             // Scrim keeps text under the translucent floating bars legible.
             .background(alignment: .bottom) {
-                LinearGradient(colors: [.clear, Theme.background.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.clear, Theme.background.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea().allowsHitTesting(false)
             }
           }
@@ -89,14 +91,14 @@ struct FloatingTabBar: View {
                     Haptics.selection()
                     withAnimation(Motion.respecting(reduceMotion, Motion.snappy)) { selection = tab }
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: 2) {
                         Image(systemName: selection == tab ? tab.selectedSymbol : tab.symbol)
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.system(size: 19, weight: .semibold))
                             .symbolRenderingMode(.hierarchical)
                         Text(tab.title).font(.system(size: 10, weight: .medium))
                     }
                     .foregroundStyle(selection == tab ? Color.accentColor : Theme.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: 46)
                     .background {
                         if selection == tab {
                             Capsule().fill(Color.accentColor.opacity(0.16))
@@ -110,7 +112,7 @@ struct FloatingTabBar: View {
                 .accessibilityAddTraits(selection == tab ? [.isSelected, .isButton] : .isButton)
             }
         }
-        .padding(5)
+        .padding(4)
         .glassCapsule()
     }
 }
@@ -124,7 +126,7 @@ struct MiniPlayer: View {
         let pb = app.playback
         if let track = pb.current {
             HStack(spacing: Spacing.m) {
-                ArtworkView(url: track.artworkURL, cornerRadius: Radius.s, pixelSize: 44)
+                ArtworkView(url: track.artworkURL, cornerRadius: 22, pixelSize: 44, isCircle: true)
                     .frame(width: 44, height: 44)
                     .matchedGeometryEffect(id: "artwork", in: namespace)
                 VStack(alignment: .leading, spacing: 1) {
@@ -149,10 +151,10 @@ struct MiniPlayer: View {
                 }
                 .accessibilityLabel("Next track")
             }
-            .padding(.horizontal, Spacing.m).padding(.vertical, 8)
+            .padding(.leading, 8).padding(.trailing, Spacing.m).padding(.vertical, 6)
             .background(alignment: .bottom) { MiniProgressBar() }
-            .glass(in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous), tint: app.palette.primary)
-            .contentShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .glass(in: Capsule(), tint: app.palette.primary)
+            .contentShape(Capsule())
             .onTapGesture(perform: onTap)
             .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -20 { onTap() } })
             .accessibilityElement(children: .contain)
@@ -170,7 +172,7 @@ private struct MiniProgressBar: View {
         GeometryReader { geo in
             Capsule().fill(app.palette.primary.opacity(0.9))
                 .frame(width: max(0, geo.size.width * app.playback.progress), height: 2)
-                .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, Spacing.l)
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, 26).padding(.bottom, 3)
         }
         .accessibilityHidden(true)
     }

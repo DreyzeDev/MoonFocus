@@ -91,7 +91,7 @@ struct ProfileView: View {
                         Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
                     }
                     .padding(Spacing.l)
-                    .glass(in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous), interactive: true)
+                    .cardSurface()
                     .padding(.horizontal, Spacing.page)
                 }.buttonStyle(.plain).accessibilityIdentifier("profileSettings")
             }
@@ -121,7 +121,7 @@ struct ProfileView: View {
             Text(label).font(AppFont.caption).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, Spacing.m)
-        .glass(in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+        .cardSurface()
         .accessibilityElement(children: .combine)
     }
 }

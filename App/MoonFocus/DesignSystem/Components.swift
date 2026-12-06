@@ -57,8 +57,7 @@ struct LoadStateView<T, Content: View>: View {
     var body: some View {
         switch state {
         case .idle, .loading:
-            ProgressView().tint(Theme.textSecondary).frame(maxWidth: .infinity, minHeight: 120)
-                .accessibilityLabel("Loading")
+            ShelfSkeleton().accessibilityElement(children: .ignore).accessibilityLabel("Loading")
         case .failed(let message):
             ErrorStateView(message: message, retry: retry)
         case .loaded(let value):
@@ -110,7 +109,6 @@ struct MediaCard: View {
         VStack(alignment: isCircle ? .center : .leading, spacing: Spacing.s) {
             ArtworkView(url: artworkURL, cornerRadius: Radius.l, pixelSize: width, isCircle: isCircle)
                 .frame(width: width, height: width)
-                .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
             Text(title).font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
             if let subtitle { Text(subtitle).font(AppFont.caption).foregroundStyle(Theme.textSecondary).lineLimit(1) }
         }
@@ -247,5 +245,25 @@ struct ToastView: View {
             .padding(.horizontal, 18).padding(.vertical, 10)
             .glassCapsule()
             .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// Placeholder with the same footprint as a shelf, so content does not push the page around when it arrives.
+struct ShelfSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            RoundedRectangle(cornerRadius: 6).fill(Theme.surface).frame(width: 150, height: 22)
+            HStack(spacing: Spacing.l) {
+                ForEach(0..<3, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        RoundedRectangle(cornerRadius: Radius.l, style: .continuous).fill(Theme.surface).frame(width: 148, height: 148)
+                        RoundedRectangle(cornerRadius: 5).fill(Theme.surface).frame(width: 110, height: 12)
+                        RoundedRectangle(cornerRadius: 5).fill(Theme.surface).frame(width: 70, height: 10)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.page)
+        .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
     }
 }

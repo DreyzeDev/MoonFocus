@@ -63,11 +63,11 @@ struct LibraryView: View {
                 Image(systemName: "line.3.horizontal.decrease").foregroundStyle(Theme.textSecondary)
                 TextField("Filter", text: $filter).foregroundStyle(Theme.textPrimary).autocorrectionDisabled()
             }
-            .padding(.horizontal, Spacing.m).frame(height: 40).glassCapsule()
+            .padding(.horizontal, Spacing.m).frame(height: 40).background(Theme.surface, in: Capsule())
             Menu {
                 Picker("Sort", selection: $sort) { ForEach(LibrarySort.allCases) { Text($0.label).tag($0) } }
             } label: {
-                Image(systemName: "arrow.up.arrow.down").foregroundStyle(Theme.textPrimary).frame(width: 40, height: 40).glass(in: Circle(), interactive: true)
+                Image(systemName: "arrow.up.arrow.down").foregroundStyle(Theme.textPrimary).frame(width: 40, height: 40).background(Theme.surface, in: Circle())
             }.accessibilityLabel("Sort")
         }.padding(.horizontal, Spacing.page)
     }

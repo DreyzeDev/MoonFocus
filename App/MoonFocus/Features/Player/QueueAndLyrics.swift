@@ -93,7 +93,13 @@ struct LyricsView: View {
     var body: some View {
         Group {
             switch model.state {
-            case .idle, .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .idle, .loading:
+                VStack(spacing: Spacing.m) {
+                    ProgressView()
+                    Text("Looking for lyrics…").font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .combine)
             case .failed(let m): ErrorStateView(message: m) { Task { await model.load(for: track, using: app.lyrics) } }
             case .loaded(let lyrics): content(lyrics)
             }
@@ -106,15 +112,20 @@ struct LyricsView: View {
         case .synced(let lines): SyncedLyrics(lines: lines, canSync: track.rights == .full)
         case .plain(let text): plainView(text)
         case .instrumental: unavailable("Instrumental", "This track has no lyrics.")
-        case .unavailable: unavailable("Lyrics unavailable", "No lyrics were found for this track in the lyrics database.")
+        case .unavailable: unavailable("No lyrics found", "The lyrics database has nothing for this track.")
         }
     }
 
     private func plainView(_ text: String) -> some View {
         ScrollView {
-            Text(text).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.xl)
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                Text("Lyrics are not time-synced for this track.").font(AppFont.caption).foregroundStyle(Theme.textTertiary)
+                Text(text).font(.system(size: 22, weight: .semibold)).lineSpacing(8).foregroundStyle(Theme.textPrimary.opacity(0.9))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 28).padding(.vertical, Spacing.xl)
         }
+        .scrollIndicators(.hidden)
     }
 
     private func unavailable(_ title: String, _ message: String) -> some View {
@@ -122,58 +133,116 @@ struct LyricsView: View {
     }
 }
 
+/// Time-synced lyrics. The current line is full-strength, the rest recede; tapping a line seeks
+/// (only when the track is full-length, since 30 s previews do not line up with the timestamps).
+/// Manual scrolling pauses auto-follow until the user taps "Current line" or the lyrics sit idle for 5 s.
 struct SyncedLyrics: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let lines: [LyricLine]
-    /// Only full-length playback can be matched to timestamps; 30s previews are excerpts of the song.
     let canSync: Bool
-    @State private var isUserScrolling = false
-    @State private var resumeTask: Task<Void, Never>?
     @State private var active: Int?
+    @State private var isFollowing = true
+    @State private var resumeTask: Task<Void, Never>?
 
     var body: some View {
-        let pb = app.playback
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Spacing.l) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     if !canSync {
-                        Label("Lyrics shown without highlighting: this is a 30-second preview, which doesn't line up with the song's timestamps.", systemImage: "info.circle")
+                        Label("30-second preview: lyrics are shown without highlighting.", systemImage: "info.circle")
                             .font(AppFont.caption).foregroundStyle(Theme.textTertiary)
                     }
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                        Text(line.text.isEmpty ? "♪" : line.text)
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(canSync ? (i == active ? Theme.textPrimary : Theme.textPrimary.opacity(i < (active ?? -1) ? 0.4 : 0.3)) : Theme.textPrimary.opacity(0.85))
-                            .scaleEffect(i == active && !reduceMotion ? 1.0 : 0.96, anchor: .leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id(i)
-                            .contentShape(Rectangle())
-                            .onTapGesture { if canSync { Haptics.tap(); pb.seek(to: line.time) } }
-                            .accessibilityAddTraits(i == active ? .isSelected : [])
+                        LyricLineView(text: line.text, state: lineState(i), canSync: canSync) {
+                            guard canSync else { return }
+                            Haptics.tap()
+                            isFollowing = true
+                            app.playback.seek(to: line.time)
+                        }
+                        .id(i)
                     }
                 }
-                .padding(.horizontal, Spacing.xl).padding(.vertical, Spacing.xl)
-                .animation(Motion.respecting(reduceMotion, Motion.spring), value: active)
+                .padding(.horizontal, 28).padding(.vertical, 120)
             }
             .scrollIndicators(.hidden)
-            // Manual scrolling pauses auto-follow for a few seconds.
+            // Any manual drag pauses auto-follow; it comes back after 5 s of stillness.
             .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in
-                isUserScrolling = true
+                isFollowing = false
                 resumeTask?.cancel()
                 resumeTask = Task {
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    if !Task.isCancelled { isUserScrolling = false }
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                    if !Task.isCancelled { isFollowing = true }
                 }
             })
             .onChange(of: active) { _, new in
-                guard let new, !isUserScrolling else { return }
-                withAnimation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.45))) { proxy.scrollTo(new, anchor: .center) }
+                guard let new, isFollowing else { return }
+                scroll(proxy, to: new)
             }
+            .onChange(of: isFollowing) { _, following in
+                if following, let active { scroll(proxy, to: active) }
+            }
+            .overlay(alignment: .bottom) {
+                if canSync, !isFollowing, let active {
+                    Button {
+                        Haptics.selection()
+                        resumeTask?.cancel()
+                        isFollowing = true
+                        scroll(proxy, to: active)
+                    } label: {
+                        Label("Current line", systemImage: "arrow.down.to.line").font(AppFont.subhead.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary).padding(.horizontal, 16).padding(.vertical, 10)
+                            .glass(in: Capsule(), interactive: true)
+                    }
+                    .padding(.bottom, Spacing.s)
+                    .transition(.opacity)
+                }
+            }
+            .animation(Motion.respecting(reduceMotion, Motion.fade), value: isFollowing)
         }
         .background { LyricIndexProbe(lines: lines, enabled: canSync, active: $active) }
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
-                                     .init(color: .black, location: 0.92), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
+                                     .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, to index: Int) {
+        withAnimation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.5))) { proxy.scrollTo(index, anchor: UnitPoint(x: 0.5, y: 0.4)) }
+    }
+
+    private func lineState(_ i: Int) -> LyricLineView.LineState {
+        guard canSync, let active else { return canSync ? .upcoming : .plain }
+        return i == active ? .current : (i < active ? .past : .upcoming)
+    }
+}
+
+/// One lyric line. Only opacity animates (cheap); no per-line scaling or blur.
+private struct LyricLineView: View {
+    enum LineState { case current, past, upcoming, plain }
+    let text: String
+    let state: LineState
+    let canSync: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Text(text.isEmpty ? "♪" : text)
+            .font(.system(size: 28, weight: .bold))
+            .lineSpacing(3)
+            .foregroundStyle(Theme.textPrimary.opacity(opacity))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+            .animation(.easeOut(duration: 0.25), value: state)
+            .accessibilityAddTraits(state == .current ? .isSelected : [])
+            .accessibilityHint(canSync ? "Double tap to jump to this line" : "")
+    }
+
+    private var opacity: Double {
+        switch state {
+        case .current: return 1
+        case .past: return 0.38
+        case .upcoming: return 0.5
+        case .plain: return 0.85
+        }
     }
 }
 
