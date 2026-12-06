@@ -14,7 +14,8 @@ for test in manifest:
         items.append((att.get("suggestedHumanReadableName") or att["exportedFileName"], att["exportedFileName"]))
 seen = set()
 for name, fname in items:
-    base = name.split("_")[0] if name[:2].isdigit() else name
+    import re
+    base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}.*$", "", name)
     if base in seen: continue
     seen.add(base)
     src = os.path.join(out, fname)

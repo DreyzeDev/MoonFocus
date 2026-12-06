@@ -118,6 +118,8 @@ struct FloatingTabBar: View {
 }
 
 struct MiniPlayer: View {
+    /// UI tests read playback state through the accessibility value to explain failures; empty in normal use.
+    private static let isUITesting = ProcessInfo.processInfo.arguments.contains("-UITesting")
     @Environment(AppModel.self) private var app
     let namespace: Namespace.ID
     let onTap: () -> Void
@@ -143,6 +145,7 @@ struct MiniPlayer: View {
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
+                    .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none")" : "")
                     .accessibilityIdentifier("miniPlayPause")
                 }
                 Button { Haptics.tap(); pb.next() } label: {

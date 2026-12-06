@@ -55,6 +55,17 @@ final class MoonFocusUITests: XCTestCase {
         shot("06-settings")
     }
 
+    /// Waits for the mini-player toggle to read "Pause" (i.e. AVPlayer really started) and, if it never does,
+    /// fails with the app's own playback state so the cause is visible in the CI log.
+    private func waitUntilPlaying(_ toggle: XCUIElement, timeout: TimeInterval = 40) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if toggle.exists, toggle.label == "Pause" { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTFail("Playback never started. exists=\(toggle.exists) label=\(toggle.exists ? toggle.label : "-") value=\(toggle.exists ? String(describing: toggle.value) : "-")")
+    }
+
     // MARK: First launch
 
     /// A fresh install (empty data dir) must show real discovery entry points and a working "Play top tracks".
@@ -66,8 +77,7 @@ final class MoonFocusUITests: XCTestCase {
         play.tap()
         let toggle = app.buttons["miniPlayPause"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 20), "Mini player did not appear")
-        expectation(for: NSPredicate(format: "label == 'Pause'"), evaluatedWith: toggle)
-        waitForExpectations(timeout: 30)
+        waitUntilPlaying(toggle)
         // Once something is playing, the first-launch hero gives way to the normal Home.
         XCTAssertTrue(app.staticTexts["Continue listening"].waitForExistence(timeout: 10))
     }
@@ -116,9 +126,7 @@ final class MoonFocusUITests: XCTestCase {
         XCTAssertTrue(mini.waitForExistence(timeout: 20), "Mini player did not appear")
         // Real playback must start: the control flips to "Pause" once AVPlayer is ready.
         let miniToggle = app.buttons["miniPlayPause"]
-        let started = NSPredicate(format: "label == 'Pause'")
-        expectation(for: started, evaluatedWith: miniToggle)
-        waitForExpectations(timeout: 30)
+        waitUntilPlaying(miniToggle)
         shot("10-mini-player")
 
         mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
