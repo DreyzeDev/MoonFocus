@@ -1,0 +1,79 @@
+# Codemagic CI (free personal plan: 500 macOS M2 minutes / month, no card).
+# Setup: codemagic.io -> sign in with GitHub -> Add application -> DreyzeDev/MoonFocus
+#        -> choose "codemagic.yaml" -> pick the branch and start a build.
+workflows:
+  moonfocus-build:
+    name: MoonFocus - tests + unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "claude/*"
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Toolchain versions
+        script: xcodebuild -version && swift --version
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: MoonCore unit tests
+        script: |
+          set -o pipefail
+          cd Packages/MoonCore
+          swift test 2>&1 | tee ../../test.log | grep -E "Executed [0-9]+ tests|error:|failed" | tail -n 30
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Build (device, Release, unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild build -project MoonFocus.xcodeproj -scheme MoonFocus \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | sort -u | head -n 60
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MoonFocus.app Payload/
+          zip -qry MoonFocus-unsigned.ipa Payload
+          ls -lh MoonFocus-unsigned.ipa
+    artifacts:
+      - MoonFocus-unsigned.ipa
+      - test.log
+      - build.log
+
+  moonfocus-ui-tests:
+    name: MoonFocus - simulator UI tests + screenshots (manual)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    # No triggering block: start it by hand to save free minutes.
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate Xcode project
+        script: xcodegen generate
+      - name: Pick simulator
+        script: |
+          NAME=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+( Pro)? \(" | head -n 1 | sed -E 's/^ *(iPhone[^(]*[^ (]) *\(.*/\1/')
+          echo "SIM_NAME=$NAME" >> $CM_ENV
+          echo "Using: $NAME"
+      - name: Run UI tests
+        script: |
+          set -o pipefail
+          xcodebuild test -project MoonFocus.xcodeproj -scheme MoonFocus \
+            -destination "platform=iOS Simulator,name=$SIM_NAME" \
+            -derivedDataPath simbuild -resultBundlePath UITests.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee sim.log | grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" | head -n 60
+      - name: Export screenshots
+        script: python3 scripts/ci/export_screenshots.py UITests.xcresult shots > shots.log || true
+        ignore_failure: true
+    artifacts:
+      - shots/*.jpg
+      - sim.log
