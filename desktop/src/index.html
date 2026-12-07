@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="moon" data-accent="moon">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' https:; connect-src 'self' https://api.audius.co https://lrclib.net; frame-src https://www.youtube-nocookie.com">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonFocus</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="titlebar"></div>
+  <div id="shell">
+    <nav id="sidebar" aria-label="Main"></nav>
+    <main id="main"></main>
+    <aside id="queue" hidden aria-label="Queue"></aside>
+  </div>
+  <footer id="player" hidden></footer>
+  <section id="lyrics" hidden></section>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status"></div>
+  <audio id="audio" preload="auto"></audio>
+  <script type="module" src="ui/app.js"></script>
+</body>
+</html>

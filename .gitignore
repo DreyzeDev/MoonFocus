@@ -5,3 +5,6 @@ DerivedData/
 xcuserdata/
 .DS_Store
 Info.plist
+desktop/node_modules/
+desktop/dist/
+desktop/e2e/shots/

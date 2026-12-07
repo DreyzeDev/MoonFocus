@@ -1,0 +1,43 @@
+{
+  "name": "moonfocus-desktop",
+  "productName": "MoonFocus",
+  "version": "1.0.0",
+  "description": "MoonFocus music player for Windows",
+  "author": "MoonFocus",
+  "private": true,
+  "type": "module",
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "smoke": "node e2e/smoke.mjs",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.moonfacet.moonfocus",
+    "productName": "MoonFocus",
+    "files": [
+      "main/**",
+      "src/**",
+      "preload.cjs",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "MoonFocus-Setup.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2"
+  }
+}
