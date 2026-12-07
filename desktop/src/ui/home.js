@@ -1,10 +1,10 @@
 /** Home and Explore, section for section as on the iPhone. */
 import { GENRES } from '../core/audius.js'
-import { greeting } from '../core/format.js'
 import { art, h, icon, iconButton } from './dom.js'
 import { audius, getLibrary } from './store.js'
 import { artistCards, collectionCards, section, trackCards, trackRows } from './components.js'
 import { playFrom, shufflePlay } from './player.js'
+import { sky } from './effects.js'
 
 function startCard(tracks, go) {
   return h('div', { class: 'hero' },
@@ -30,9 +30,7 @@ export async function home({ go }) {
   const charts = await audius.charts()
   const { history } = getLibrary()
   return [
-    h('div', { class: 'head' },
-      h('div', {}, h('h1', {}, greeting()), h('p', { class: 'sub' }, 'Listener')),
-      iconButton('gear', 'Settings', () => go('settings'))),
+    sky('Listener', iconButton('gear', 'Settings', () => go('settings'))),
     history.length ? continueCard(history[0], history) : startCard(charts.tracks, go),
     history.length ? section('Recently played', trackCards(history.slice(0, 12))) : null,
     genreChips(go),

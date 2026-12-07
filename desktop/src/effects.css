@@ -1,0 +1,121 @@
+/* The left menu. */
+:root { --side: 224px; }
+#sidebar { position: fixed; left: 12px; top: 44px; bottom: 12px; width: calc(var(--side) - 24px); z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; border-radius: 28px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 68%, transparent); backdrop-filter: blur(28px) saturate(1.4); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 16px; font-weight: 700; font-size: 17px; }
+.brand img { width: 30px; height: 30px; border-radius: 9px; transition: transform .6s cubic-bezier(.3, 1.5, .4, 1); }
+.brand:hover img { transform: rotate(-18deg) scale(1.12); }
+.nav-list { position: relative; display: flex; flex-direction: column; gap: 4px; --active: 0; }
+.indicator { position: absolute; left: 0; right: 0; top: 0; height: 44px; border-radius: 22px; background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 28%, transparent); transform: translateY(calc(var(--active) * 48px)); transition: transform .45s cubic-bezier(.3, 1.35, .4, 1); }
+.indicator::before { content: ""; position: absolute; left: 0; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--accent); }
+.nav { position: relative; height: 44px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 22px; font-weight: 600; color: var(--text-2); text-align: left; }
+.nav:hover { color: var(--text); }
+.nav svg { transition: transform .25s cubic-bezier(.3, 1.6, .4, 1); }
+.nav:hover svg { transform: scale(1.18) rotate(-6deg); }
+.nav[aria-current="page"] { color: var(--accent); }
+#sidebar > .nav { margin-top: auto; }
+.side-playlists { min-height: 0; overflow-y: auto; margin-top: 14px; }
+.side-playlists p { padding: 0 16px 4px; color: var(--text-3); font-size: 12px; font-weight: 600; }
+.side-link { display: block; width: 100%; padding: 6px 16px; border-radius: 10px; text-align: left; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-link:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+#main { position: relative; z-index: 1; margin-left: var(--side); }
+#dock { left: calc(var(--side) + (100% - var(--side)) / 2); width: min(640px, calc(100% - var(--side) - 32px)); }
+body.focus #sidebar { display: none; }
+body.focus #main { margin-left: 0; }
+
+/* Artwork colours washing across the window. */
+#ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#ambient img { position: absolute; inset: -25%; width: 150%; height: 150%; object-fit: cover; filter: blur(90px) saturate(1.8); opacity: 0; transition: opacity 1.5s ease; animation: drift 26s ease-in-out infinite alternate; }
+#ambient img.on { opacity: .3; }
+[data-theme="paper"] #ambient img.on { opacity: .2; }
+@keyframes drift { from { transform: translate(-6%, -4%) rotate(0deg) scale(1); } to { transform: translate(6%, 5%) rotate(14deg) scale(1.18); } }
+
+/* The sky on Home. */
+.sky { position: relative; overflow: hidden; flex: none; min-height: 178px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 24px; border-radius: 28px; color: #ffffff; }
+.sky.morning { background: linear-gradient(160deg, #3b4a86, #c96f7c 60%, #f4b266); }
+.sky.day { background: linear-gradient(160deg, #1f5fb4, #3f93d8 60%, #8fd0ee); }
+.sky.evening { background: linear-gradient(160deg, #1b1745, #5b2f77 60%, #c4586b); }
+.sky.night { background: linear-gradient(160deg, #05061a, #141a45 60%, #2c2f6b); }
+.sky .icon { position: relative; color: #ffffff; background: rgb(255 255 255 / .14); }
+.sky-text { position: relative; text-shadow: 0 2px 12px rgb(0 0 0 / .35); }
+.sky-text p { opacity: .85; }
+.moon { position: absolute; right: 108px; top: 30px; width: 86px; height: 86px; border-radius: 50%; background: radial-gradient(circle at 34% 32%, #ffffff, #dfe4ff 55%, #aab3e6);
+  box-shadow: 0 0 40px 8px rgb(214 222 255 / .45), inset -14px -10px 22px rgb(80 90 150 / .35); animation: float 7s ease-in-out infinite alternate; }
+.moon::before, .moon::after { content: ""; position: absolute; border-radius: 50%; background: rgb(110 118 170 / .28); }
+.moon::before { width: 18px; height: 18px; left: 46px; top: 44px; }
+.moon::after { width: 11px; height: 11px; left: 22px; top: 56px; }
+.morning .moon, .day .moon { background: radial-gradient(circle at 34% 32%, #fffdf0, #ffe38a 60%, #ffbd4a); box-shadow: 0 0 60px 18px rgb(255 214 110 / .55); }
+.morning .moon::before, .morning .moon::after, .day .moon::before, .day .moon::after { display: none; }
+.stars { position: absolute; inset: 0; }
+.star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #ffffff; animation: twinkle 3.2s ease-in-out infinite; }
+.day .star, .day .shooting, .morning .shooting { display: none; }
+.shooting { position: absolute; top: 18%; left: 8%; width: 90px; height: 1.5px; background: linear-gradient(90deg, transparent, #ffffff); opacity: 0; animation: shoot 9s ease-in 2s infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@keyframes float { from { transform: translateY(-4px); } to { transform: translateY(7px); } }
+@keyframes shoot { 0% { opacity: 0; transform: translate(0, 0) rotate(16deg); } 3% { opacity: 1; } 12% { opacity: 0; transform: translate(360px, 104px) rotate(16deg); } 100% { opacity: 0; } }
+
+/* Cards lean towards the cursor and offer a play button. */
+.card, .tile { --rx: 0deg; --ry: 0deg; transform: perspective(600px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .18s ease, box-shadow .25s ease; }
+.card:hover, .tile:hover { transform: perspective(600px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px); }
+.card { position: relative; }
+.card .art { transition: box-shadow .25s ease, filter .25s ease; }
+.card:hover .art { filter: brightness(1.08); }
+.card:not(.circle)::after { content: "▶"; position: absolute; right: 10px; top: calc(100% - 88px); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; padding-left: 3px; background: var(--accent); color: var(--on-accent); font-size: 14px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / .4); opacity: 0; transform: translateY(10px) scale(.8); transition: opacity .2s ease, transform .3s cubic-bezier(.3, 1.6, .4, 1); }
+.card:hover::after, .card:focus-visible::after { opacity: 1; transform: none; }
+.tile:hover { box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 22%, transparent); }
+.row { transition: background .2s ease, transform .2s ease; }
+.row:hover { transform: translateX(3px); }
+
+/* Equalizer bars beside the song that is playing. */
+.row.playing .name::before { content: ""; display: inline-block; width: 13px; height: 12px; margin-right: 8px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 3px 40% no-repeat, linear-gradient(var(--accent), var(--accent)) 5px 100% / 3px 100% no-repeat, linear-gradient(var(--accent), var(--accent)) 10px 100% / 3px 60% no-repeat;
+  animation: equalize .9s ease-in-out infinite alternate; }
+body.paused .row.playing .name::before { animation-play-state: paused; }
+@keyframes equalize { 0% { background-size: 3px 35%, 3px 100%, 3px 55%; } 50% { background-size: 3px 90%, 3px 45%, 3px 100%; } 100% { background-size: 3px 55%, 3px 75%, 3px 30%; } }
+
+/* Progress along the bottom of the mini player, and a record that turns in it. */
+#mini { position: relative; overflow: hidden; }
+.mini-progress { position: absolute; left: 24px; right: 24px; bottom: 0; height: 2px; background: var(--accent); box-shadow: 0 0 10px var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .3s linear; }
+#mini .art { animation: spin 8s linear infinite; }
+body.paused #mini .art { animation-play-state: paused; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* The vinyl record in the full player. */
+.disc { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 50%; display: grid; place-items: center; animation: spin 12s linear infinite;
+  background: repeating-radial-gradient(circle, #101013 0 3px, #1c1c21 3px 4px); box-shadow: 0 30px 70px rgb(0 0 0 / .6), 0 0 90px color-mix(in srgb, var(--tint) 55%, transparent); }
+.disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent, rgb(255 255 255 / .13) 45deg, transparent 100deg, transparent 180deg, rgb(255 255 255 / .1) 225deg, transparent 280deg); pointer-events: none; }
+.disc .art { width: 62%; height: 62%; border-radius: 50%; box-shadow: 0 0 0 6px #09090b; }
+.disc b { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #040406; box-shadow: 0 0 0 3px #d9dbe6; z-index: 1; }
+body.paused .disc { animation-play-state: paused; }
+.cover-wrap > button { flex: none; position: relative; }
+
+/* Sections rise in one after another when a page opens. */
+.page.enter > * { animation: rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.page.enter > :nth-child(2) { animation-delay: .06s; }
+.page.enter > :nth-child(3) { animation-delay: .12s; }
+.page.enter > :nth-child(4) { animation-delay: .18s; }
+.page.enter > :nth-child(5) { animation-delay: .24s; }
+.page.enter > :nth-child(n+6) { animation-delay: .3s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-radius: 18px; background: var(--surface); cursor: pointer; }
+.switch input { appearance: none; width: 46px; height: 28px; flex: none; border-radius: 14px; background: var(--raised); position: relative; cursor: pointer; transition: background .2s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); transition: transform .25s cubic-bezier(.3, 1.5, .4, 1); }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(18px); }
+
+/* Everything above can be switched off. */
+[data-effects="off"] #ambient { display: none; }
+[data-effects="off"] *, [data-effects="off"] *::before, [data-effects="off"] *::after { animation: none !important; transition: none !important; }
+[data-effects="off"] .card, [data-effects="off"] .tile, [data-effects="off"] .row:hover { transform: none; }
+
+@media (max-width: 1040px) {
+  :root { --side: 88px; }
+  .brand span, .nav span, .side-playlists { display: none; }
+  .brand { justify-content: center; padding-left: 0; padding-right: 0; }
+  .nav { justify-content: center; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }

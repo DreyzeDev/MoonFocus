@@ -136,13 +136,27 @@ async function lyricsList(track) {
   }
 }
 
+/** The cover, as a turning record or flat; a click switches between them. */
+function cover(track) {
+  const vinyl = getLibrary().vinyl
+  const flip = () => {
+    update((s) => ({ ...s, vinyl: !s.vinyl }))
+    renderNow()
+  }
+  const props = { 'aria-label': vinyl ? 'Show square cover' : 'Show as vinyl', onclick: flip }
+  // Starting the turn at the song's position keeps the record still across redraws.
+  return vinyl
+    ? h('button', { ...props, class: 'disc', style: `animation-delay:-${position() % 12}s` }, art(track.artwork), h('b'))
+    : h('button', { ...props, class: 'flat' }, art(track.artwork))
+}
+
 function layout(track) {
   if (view === 'lyrics') {
     parts.lyricsBody = h('div', { class: 'scroll' })
     return [head(track.title, track.artist), parts.lyricsBody, scrubber(), h('div', { class: 'transport' }, playButton())]
   }
   if (view === 'queue') return [head('Queue'), queueList(), titleRow(track), scrubber(), transport(), toolbar()]
-  return [head(), h('div', { class: 'cover-wrap' }, art(track.artwork)), titleRow(track), scrubber(), transport(), volumeRow(), toolbar()]
+  return [head(), h('div', { class: 'cover-wrap' }, cover(track)), titleRow(track), scrubber(), transport(), volumeRow(), toolbar()]
 }
 
 export function renderNow() {

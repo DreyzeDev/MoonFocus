@@ -7,7 +7,7 @@ export const ACCENTS = ['moon', 'ember', 'mint', 'rose']
 
 export const defaults = () => ({
   liked: [], history: [], playlists: [], followed: [], saved: [], plays: 0, listened: 0,
-  theme: 'moon', accent: 'moon', volume: 0.8,
+  theme: 'moon', accent: 'moon', volume: 0.8, effects: true, vinyl: true,
 })
 
 export const isLiked = (state, track) => state.liked.some((t) => t.key === track.key)

@@ -1,8 +1,13 @@
-/** The floating mini player above the tab bar. */
+/** The floating mini player. */
 import { art, h, icon, iconButton } from './dom.js'
-import { isPaused, nowPlaying, skip, toggle } from './player.js'
+import { duration, isPaused, nowPlaying, position, skip, toggle } from './player.js'
 
 const mini = document.getElementById('mini')
+const progress = h('i', { class: 'mini-progress', 'aria-hidden': 'true' })
+
+export function tickMini() {
+  progress.style.transform = `scaleX(${duration() ? position() / duration() : 0})`
+}
 
 export function renderMini(onOpen) {
   const track = nowPlaying()
@@ -16,5 +21,7 @@ export function renderMini(onOpen) {
     h('button', { class: 'icon', 'aria-label': label, title: label, onclick: toggle },
       icon(isPaused() ? 'play' : 'pause', { solid: true })),
     iconButton('next', 'Next', () => skip()),
+    progress,
   )
+  tickMini()
 }
