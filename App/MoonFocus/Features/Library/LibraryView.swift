@@ -133,7 +133,7 @@ struct LibraryView: View {
                             ArtworkView(url: a.imageURL, pixelSize: 64, isCircle: true).frame(width: 64, height: 64)
                             Text(a.name).font(AppFont.body.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                             Spacer()
-                        }.padding(.horizontal, Spacing.page)
+                        }.padding(.horizontal, Spacing.page).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
             }

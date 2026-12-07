@@ -147,7 +147,9 @@ struct SearchView: View {
                                 Text(a.name).foregroundStyle(Theme.textPrimary)
                                 Spacer()
                                 Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
-                            }.padding(.horizontal, Spacing.page)
+                            }
+                            .padding(.horizontal, Spacing.page)
+                            .contentShape(Rectangle()) // the empty middle of the row must open the artist too
                         }.buttonStyle(.plain).accessibilityIdentifier("artistRow")
                     }
                 }

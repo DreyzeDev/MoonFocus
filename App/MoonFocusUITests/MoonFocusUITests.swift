@@ -22,9 +22,24 @@ final class MoonFocusUITests: XCTestCase {
 
     private func tab(_ name: String) {
         let b = app.buttons[name].firstMatch
-        if !b.exists { app.swipeDown() } // the tab bar hides while content is scrolled down
         XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(name) missing")
+        if !isOnScreen(b) { app.swipeDown() } // the tab bar leaves while content is scrolled down
+        XCTAssertTrue(waitUntil { self.isOnScreen(b) }, "tab \(name) is off screen")
         b.tap()
+    }
+
+    /// Bars that slid off the screen stay in the accessibility tree, so position is what counts.
+    private func isOnScreen(_ element: XCUIElement) -> Bool {
+        element.exists && app.windows.firstMatch.frame.intersects(element.frame)
+    }
+
+    private func waitUntil(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() > deadline { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return true
     }
 
     // MARK: Navigation
@@ -139,14 +154,12 @@ final class MoonFocusUITests: XCTestCase {
         XCTAssertTrue(app.buttons["welcomePlay"].waitForExistence(timeout: 40) || app.staticTexts["Trending now"].waitForExistence(timeout: 5))
         sleep(4) // let the shelves load so Home is long enough to scroll
         let explore = app.buttons["Explore"].firstMatch
-        XCTAssertTrue(explore.exists, "Tab bar missing before scrolling")
+        XCTAssertTrue(isOnScreen(explore), "Tab bar missing before scrolling")
         app.scrollViews.firstMatch.swipeUp()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: explore)
-        waitForExpectations(timeout: 10)
+        XCTAssertTrue(waitUntil { !self.isOnScreen(explore) }, "Tab bar is still on screen after scrolling down")
         shot("60-tabbar-hidden")
         app.scrollViews.firstMatch.swipeDown()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: explore)
-        waitForExpectations(timeout: 10)
+        XCTAssertTrue(waitUntil { self.isOnScreen(explore) }, "Tab bar did not come back")
         sleep(1)
         shot("61-tabbar-back")
     }
@@ -174,8 +187,8 @@ final class MoonFocusUITests: XCTestCase {
             XCTAssertTrue(swatch.waitForExistence(timeout: 10), "No \(theme) theme on Appearance")
             swatch.tap()
             XCTAssertTrue(swatch.isSelected, "\(theme) theme was not selected")
-            XCTAssertFalse(app.buttons["Home"].exists, "The tab bar must be gone on Appearance")
-            XCTAssertFalse(mini.exists, "The mini player must be gone on Appearance")
+            XCTAssertTrue(waitUntil { !self.isOnScreen(self.app.buttons["Home"].firstMatch) }, "The tab bar must be gone on Appearance")
+            XCTAssertTrue(waitUntil { !self.isOnScreen(mini) }, "The mini player must be gone on Appearance")
             sleep(1)
             shot("50-\(theme)-settings")
             leaveAppearance()
@@ -192,7 +205,7 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["theme-paper"].tap()
         chooseAccent("moon")
         leaveAppearance()
-        XCTAssertTrue(mini.waitForExistence(timeout: 10), "The mini player did not come back")
+        XCTAssertTrue(waitUntil { self.isOnScreen(mini) }, "The mini player did not come back")
         // The light theme is the one most likely to break contrast, so capture more of it.
         tab("Explore"); sleep(6); shot("52-paper-explore")
         tab("Search"); sleep(4); shot("53-paper-search")
@@ -436,7 +449,8 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
         for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
             let b = app.buttons[chip].firstMatch
-            if b.exists && b.isHittable { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+            // Chips past the right edge have no tap point, and asking about it fails the test.
+            if b.exists && app.windows.firstMatch.frame.contains(b.frame) { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
         }
         app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
         app.swipeUp(); sleep(1); shot("t18-profile-scrolled")
