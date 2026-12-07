@@ -246,6 +246,7 @@ final class MoonFocusUITests: XCTestCase {
         shot("30-library-playlist")
         app.staticTexts["UITest Mix"].tap()
         XCTAssertTrue(app.staticTexts["Empty playlist"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["0 tracks · 0 min"].exists, "An empty playlist must not report any duration")
         shot("31-playlist-empty")
     }
     // MARK: Visual tour (never fails; exists so every screen is captured for review)

@@ -25,6 +25,7 @@ struct PlayerView: View {
                         .frame(maxHeight: .infinity)
                     controls(track)
                         .padding(.horizontal, 28)
+                        .padding(.top, page == .artwork ? 0 : Spacing.m)
                         .padding(.bottom, Spacing.m)
                 }
             }

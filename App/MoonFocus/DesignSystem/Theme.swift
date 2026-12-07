@@ -109,7 +109,7 @@ enum Format {
     static func longDuration(_ t: TimeInterval) -> String {
         let mins = Int(t / 60)
         if mins >= 60 { return "\(mins / 60) hr \(mins % 60) min" }
-        return "\(max(mins, 1)) min"
+        return "\(t > 0 ? max(mins, 1) : 0) min"
     }
     static func compact(_ n: Int) -> String {
         n.formatted(.number.notation(.compactName))

@@ -128,7 +128,7 @@ struct MiniPlayer: View {
         let pb = app.playback
         if let track = pb.current {
             HStack(spacing: Spacing.m) {
-                ArtworkView(url: track.artworkURL, cornerRadius: 22, pixelSize: 44, isCircle: true)
+                ArtworkView(url: track.artworkURL, cornerRadius: 22, pixelSize: 44, isCircle: true, placeholderSymbol: "music.note")
                     .frame(width: 44, height: 44)
                     .matchedGeometryEffect(id: "artwork", in: namespace)
                 VStack(alignment: .leading, spacing: 1) {

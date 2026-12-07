@@ -137,6 +137,8 @@ struct ArtworkView: View {
     /// Pixel budget for decoding; pick roughly the on-screen size.
     var pixelSize: CGFloat = 400
     var isCircle = false
+    /// Overrides the shape-based default (person for circles), for round artwork that is not a person.
+    var placeholderSymbol: String?
 
     @State private var image: UIImage?
     @Environment(\.displayScale) private var scale
@@ -164,7 +166,7 @@ struct ArtworkView: View {
 
     private var placeholder: some View {
         LinearGradient(colors: [Theme.surfaceRaised, Theme.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(Image(systemName: isCircle ? "person.fill" : "music.note").font(.title2).foregroundStyle(Theme.textTertiary))
+            .overlay(Image(systemName: placeholderSymbol ?? (isCircle ? "person.fill" : "music.note")).font(.title2).foregroundStyle(Theme.textTertiary))
     }
 }
 
