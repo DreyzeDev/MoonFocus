@@ -1,5 +1,7 @@
 # Real-device test checklist (physical iPhone)
 
+> A step-by-step version with expected results and failure signs is in [IPHONE_TEST_GUIDE.md](IPHONE_TEST_GUIDE.md).
+
 None of these can be verified in the Simulator or in CI. Until someone ticks a box on a real device, the
 feature is **unverified**. Record iOS version, device model and build (commit SHA) next to each result.
 
