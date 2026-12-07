@@ -95,25 +95,22 @@ workflows:
         script: brew install xcodegen
       - name: Generate Xcode project
         script: xcodegen generate
-      - name: Pick simulator
-        script: |
-          NAME=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+( Pro)? \(" | head -n 1 | sed -E 's/^ *(iPhone[^(]*[^ (]) *\(.*/\1/')
-          echo "SIM_NAME=$NAME" >> $CM_ENV
-          echo "Using: $NAME"
       - name: Run all UI tests
-        script: |
-          set -o pipefail
-          xcodebuild test -project MoonFocus.xcodeproj -scheme MoonFocus \
-            -destination "platform=iOS Simulator,name=$SIM_NAME" \
-            -derivedDataPath simbuild -resultBundlePath UITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee sim.log | grep -E "error:|Test Case .* (passed|failed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" | head -n 80
-      - name: Performance numbers (informational)
-        script: grep -E "measured \[|Hitch|Memory Physical|CPU" sim.log | head -n 60 > perf.log || true
         ignore_failure: true
+        script: |
+          set +e
+          xcodebuild test -project MoonFocus.xcodeproj -scheme MoonFocus \
+            -destination "platform=iOS Simulator,name=iPhone 16 Pro,OS=18.5" \
+            -derivedDataPath simbuild -resultBundlePath UITests.xcresult \
+            CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
+          echo $? > ui_status
+          grep -E "error:|Test [Cc]ase .* (passed|failed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" sim.log | head -n 80
       - name: Export screenshots
         script: python3 scripts/ci/export_screenshots.py UITests.xcresult shots > shots.log || true
         ignore_failure: true
+      - name: Fail the build if UI tests failed
+        script: test "$(cat ui_status 2>/dev/null || echo 1)" = "0"
     artifacts:
       - shots/*.jpg
       - sim.log
-      - perf.log
+      - shots.log
