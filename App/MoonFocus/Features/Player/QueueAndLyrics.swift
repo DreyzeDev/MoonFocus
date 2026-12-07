@@ -148,7 +148,7 @@ struct SyncedLyrics: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                LazyVStack(alignment: .leading, spacing: 26) {
                     if !canSync {
                         Label("30-second preview: lyrics are shown without highlighting.", systemImage: "info.circle")
                             .font(AppFont.caption).foregroundStyle(Theme.textTertiary)
@@ -226,7 +226,7 @@ private struct LyricLineView: View {
     var body: some View {
         Text(text.isEmpty ? "♪" : text)
             .font(.system(size: 28, weight: .bold))
-            .lineSpacing(3)
+            .lineSpacing(4)
             .foregroundStyle(Theme.textPrimary.opacity(opacity))
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -239,8 +239,8 @@ private struct LyricLineView: View {
     private var opacity: Double {
         switch state {
         case .current: return 1
-        case .past: return 0.38
-        case .upcoming: return 0.5
+        case .past: return 0.4
+        case .upcoming: return 0.55
         case .plain: return 0.85
         }
     }

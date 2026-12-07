@@ -220,4 +220,26 @@ final class PlaybackRefreshAndEdgeTests: XCTestCase {
         XCTAssertEqual(c.current?.remoteID, "3")
         XCTAssertEqual(c.queue.order.map(\.remoteID), ["1", "2", "3", "4", "5", "6"])
     }
+
+    func testStuckLoadBecomesFailedInsteadOfSpinningForever() async {
+        controller.loadTimeout = 0.2
+        controller.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        XCTAssertEqual(controller.state, .loading)
+        _ = await waitUntil { if case .failed = self.controller.state { return true }; return false }
+        guard case .failed = controller.state else { return XCTFail("expected failed, got \(controller.state)") }
+        XCTAssertNotNil(controller.lastError)
+        XCTAssertFalse(backend.isPlaying)
+        // Tapping play retries by loading the track again.
+        controller.togglePlayPause()
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        XCTAssertEqual(backend.loaded.count, 2)
+    }
+
+    func testReadyBeforeTimeoutCancelsTheWatchdog() async {
+        controller.loadTimeout = 0.3
+        await start(1)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertEqual(controller.state, .playing)
+    }
 }

@@ -47,8 +47,10 @@ struct PlayerView: View {
     /// Grabber, close button and (for the secondary pages) a quiet page title. No glass: it is content chrome.
     private var header: some View {
         ZStack {
-            Capsule().fill(.white.opacity(0.35)).frame(width: 38, height: 5)
-                .accessibilityHidden(true)
+            if page == .artwork {
+                Capsule().fill(.white.opacity(0.35)).frame(width: 38, height: 5)
+                    .accessibilityHidden(true)
+            }
             HStack {
                 Button(action: onDismiss) {
                     Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
@@ -74,10 +76,10 @@ struct PlayerView: View {
             let paused = !app.playback.isPlaying
             ArtworkView(url: track.artworkURL, cornerRadius: 22, pixelSize: 700)
                 .matchedGeometryEffect(id: "artwork", in: namespace)
-                .shadow(color: .black.opacity(0.45), radius: 28, y: 16)
-                .scaleEffect(paused && !reduceMotion ? 0.88 : 1)
+                .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
+                .scaleEffect(paused && !reduceMotion ? 0.92 : 1)
                 .animation(Motion.respecting(reduceMotion, Motion.spring), value: paused)
-                .padding(.horizontal, 28).padding(.vertical, Spacing.l)
+                .padding(.horizontal, 20).padding(.vertical, Spacing.m)
                 .frame(maxHeight: .infinity)
                 .id(track.id)
                 .transition(.opacity)
@@ -91,8 +93,14 @@ struct PlayerView: View {
 
     private func controls(_ track: Track) -> some View {
         GlassGroup(spacing: 24) {
-            VStack(spacing: 22) {
+            VStack(spacing: page == .artwork ? 22 : 14) {
                 titleRow(track)
+                if case .failed(let message) = app.playback.state {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(AppFont.caption).foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("playerError")
+                }
                 PlayerScrubber()
                 transport
                 bottomBar
@@ -103,11 +111,11 @@ struct PlayerView: View {
     private func titleRow(_ track: Track) -> some View {
         HStack(spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(track.title).font(.system(.title2, weight: .bold)).foregroundStyle(Theme.textPrimary)
+                Text(track.title).font(.system(page == .artwork ? .title2 : .headline, weight: .bold)).foregroundStyle(Theme.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
-                    Text(track.artistName).font(.system(.title3)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    Text(track.artistName).font(.system(page == .artwork ? .title3 : .subheadline)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     if track.rights == .preview {
                         Text("PREVIEW").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textSecondary)
                             .padding(.horizontal, 5).padding(.vertical, 2).overlay(Capsule().stroke(Theme.textTertiary, lineWidth: 1))
@@ -134,29 +142,35 @@ struct PlayerView: View {
 
     private var transport: some View {
         let pb = app.playback
+        let big: CGFloat = page == .artwork ? 78 : 64
+        let failed = { if case .failed = pb.state { return true }; return false }()
         return HStack(spacing: 40) {
             Button { Haptics.tap(); pb.previous() } label: {
-                Image(systemName: "backward.fill").font(.system(size: 30)).foregroundStyle(Theme.textPrimary).frame(width: 60, height: 60)
+                Image(systemName: "backward.fill").font(.system(size: 28)).foregroundStyle(Theme.textPrimary).frame(width: 60, height: 60)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.88))
             .accessibilityLabel("Previous track")
             Button { Haptics.medium(); pb.togglePlayPause() } label: {
                 ZStack {
                     if pb.state == .loading { ProgressView().controlSize(.large) }
-                    else { Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 32)).contentTransition(.symbolEffect(.replace)) }
+                    else if failed { Image(systemName: "arrow.clockwise").font(.system(size: 28, weight: .semibold)) }
+                    else { Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 30)).contentTransition(.symbolEffect(.replace)) }
                 }
-                .foregroundStyle(Theme.textPrimary).frame(width: 78, height: 78)
+                .foregroundStyle(Theme.textPrimary).frame(width: big, height: big)
                 .glass(in: Circle(), tint: app.palette.primary, interactive: true)
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(failed ? "Retry" : pb.isPlaying ? "Pause" : "Play")
             .accessibilityIdentifier("playerPlayPause")
             Button { Haptics.tap(); pb.next() } label: {
-                Image(systemName: "forward.fill").font(.system(size: 30)).foregroundStyle(Theme.textPrimary).frame(width: 60, height: 60)
+                Image(systemName: "forward.fill").font(.system(size: 28)).foregroundStyle(Theme.textPrimary).frame(width: 60, height: 60)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle(scale: 0.88))
             .accessibilityLabel("Next track")
         }
+        .animation(.easeOut(duration: 0.2), value: big)
     }
 
     /// One glass capsule holding the secondary controls; volume sits above it on the artwork page only.
@@ -221,6 +235,7 @@ struct PlayerBackground: View {
             RadialGradient(colors: [palette.primary.opacity(0.4), .clear], center: UnitPoint(x: 0.25, y: 0.12),
                            startRadius: 0, endRadius: 460)
             LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+            Color.black.opacity(0.2)   // keeps white text above 4.5:1 on light artwork palettes
         }
         .animation(.easeInOut(duration: 0.6), value: palette)
         .ignoresSafeArea()
@@ -263,7 +278,7 @@ struct ScrubSlider: View {
             )
             .animation(.easeOut(duration: 0.15), value: isDragging)
         }
-        .frame(height: 24)
+        .frame(height: 32)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(Format.time(value)) of \(Format.time(range.upperBound))")

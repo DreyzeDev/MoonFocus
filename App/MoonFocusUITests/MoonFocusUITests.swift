@@ -73,8 +73,10 @@ final class MoonFocusUITests: XCTestCase {
         // On some CI simulators AVFoundation never prepares ANY media (even a local file): the item stays in
         // `unknown`, with no error. That is an environment limitation, not evidence about the app, so it is
         // reported as a skip. A real failure (error state, wrong label, crash) still fails.
-        let stuckInUnknown = value.contains("state=loading") && value.contains("error=none")
-            && !value.contains("item.status=1") && !value.contains("item.status=2")
+        // The app's own load watchdog turns that stall into `failed` ("Playback timed out") after 20 s.
+        let stalled = (value.contains("state=loading") && value.contains("error=none"))
+            || value.contains("Playback timed out")
+        let stuckInUnknown = stalled && !value.contains("item.status=1") && !value.contains("item.status=2")
         if stuckInUnknown {
             throw XCTSkip("AVPlayer never left 'unknown' on this simulator (environment): \(value)")
         }

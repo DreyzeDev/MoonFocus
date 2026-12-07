@@ -70,7 +70,11 @@ public final class PlaybackController {
     /// Called whenever the queue/current track changes (for persistence).
     @ObservationIgnored public var onQueueChanged: (() -> Void)?
 
+    /// How long a track may stay in `.loading` (with playback wanted) before it is reported as failed
+    /// instead of showing a spinner forever. Retry is one tap on play.
+    @ObservationIgnored public var loadTimeout: TimeInterval = 20
     @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var pendingSeek: TimeInterval = 0
     @ObservationIgnored private var resumeAfterInterruption = false
     @ObservationIgnored private var wantsToPlay = false
@@ -222,6 +226,7 @@ public final class PlaybackController {
 
     private func startCurrent(autoplay: Bool) {
         loadTask?.cancel()
+        watchdog?.cancel()
         guard let track = queue.current else { stopAtEnd(); return }
         state = .loading
         backendLoaded = false
@@ -255,6 +260,23 @@ public final class PlaybackController {
         if wantsToPlay { backend.play() }
         backendLoaded = true
         if track.duration > 0 { duration = track.duration }
+        armWatchdog(for: track.id)
+    }
+
+    private func armWatchdog(for id: String) {
+        watchdog?.cancel()
+        let seconds = loadTimeout
+        watchdog = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.state == .loading, self.wantsToPlay, self.queue.current?.id == id else { return }
+            let message = "Playback timed out. Check your connection and tap play to retry."
+            self.backend.pause()
+            self.backendLoaded = false
+            self.lastError = message
+            self.state = .failed(message)
+            self.wantsToPlay = false
+            self.publishNowPlaying()
+        }
     }
 
     private func didFail(track: Track, message: String) {
@@ -272,6 +294,7 @@ public final class PlaybackController {
     }
 
     private func stopAtEnd() {
+        watchdog?.cancel()
         backend.stop()
         backendLoaded = false
         wantsToPlay = false
@@ -284,6 +307,7 @@ public final class PlaybackController {
     private func handle(_ event: AudioBackendEvent) {
         switch event {
         case .ready(let d):
+            watchdog?.cancel()
             if d > 0 && (duration == 0 || (current?.rights == .preview)) { duration = d }
             state = wantsToPlay ? .playing : .paused
             if pendingSeek > 0 { backend.seek(to: pendingSeek); pendingSeek = 0 }

@@ -41,7 +41,7 @@ struct RootView: View {
             .padding(.top, Spacing.m)
             // Scrim keeps text under the translucent floating bars legible.
             .background(alignment: .bottom) {
-                LinearGradient(colors: [.clear, Theme.background.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.clear, Theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea().allowsHitTesting(false)
             }
           }
@@ -51,7 +51,7 @@ struct RootView: View {
           // Full-screen player lives outside the bottom inset so it spans the whole screen.
           if app.isPlayerPresented {
             PlayerView(namespace: playerNamespace) { dismiss() }
-                .transition(.move(edge: .bottom))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
                 .zIndex(10)
           }
         }
@@ -133,20 +133,20 @@ struct MiniPlayer: View {
                     .matchedGeometryEffect(id: "artwork", in: namespace)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    Text(track.artistName).font(AppFont.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    Text(subtitle(track, pb)).font(AppFont.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if pb.state == .loading || pb.isBuffering {
-                    ProgressView().frame(width: 40, height: 40)
-                } else {
-                    Button { Haptics.tap(); pb.togglePlayPause() } label: {
-                        Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.title3).foregroundStyle(Theme.textPrimary).frame(width: 40, height: 40)
-                            .contentShape(Rectangle())
+                let failed = { if case .failed = pb.state { return true }; return false }()
+                Button { Haptics.tap(); pb.togglePlayPause() } label: {
+                    Group {
+                        if pb.state == .loading || (pb.isBuffering && pb.isPlaying) { ProgressView() }
+                        else if failed { Image(systemName: "arrow.clockwise").font(.title3) }
+                        else { Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill").font(.title3) }
                     }
-                    .accessibilityLabel(pb.isPlaying ? "Pause" : "Play")
-                    .accessibilityIdentifier("miniPlayPause")
+                    .foregroundStyle(Theme.textPrimary).frame(width: 40, height: 40).contentShape(Rectangle())
                 }
+                .accessibilityLabel(failed ? "Retry" : pb.isPlaying ? "Pause" : "Play")
+                .accessibilityIdentifier("miniPlayPause")
                 Button { Haptics.tap(); pb.next() } label: {
                     Image(systemName: "forward.fill").font(.body).foregroundStyle(Theme.textPrimary).frame(width: 36, height: 40)
                         .contentShape(Rectangle())
@@ -165,6 +165,12 @@ struct MiniPlayer: View {
             .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none") av=[\(app.audioDebug)]" : "")
             .accessibilityIdentifier("miniPlayer")
         }
+    }
+
+    /// Artist name normally; a short status when playback could not start.
+    private func subtitle(_ track: Track, _ pb: PlaybackController) -> String {
+        if case .failed = pb.state { return "Couldn't play · tap to retry" }
+        return track.artistName
     }
 }
 

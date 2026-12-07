@@ -25,7 +25,8 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
         content
             .background {
                 ZStack {
-                    shape.fill(.ultraThinMaterial)
+                    shape.fill(.thinMaterial)
+                    shape.fill(Color.black.opacity(0.22))
                     if let tint { shape.fill(tint.opacity(0.14)) }
                     shape.fill(LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.0)], startPoint: .top, endPoint: .bottom))
                 }
