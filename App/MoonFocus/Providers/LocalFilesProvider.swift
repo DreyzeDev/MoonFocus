@@ -65,7 +65,12 @@ final class LocalFilesProvider: MusicProvider, @unchecked Sendable {
         let name = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
         let dest = LocalFileLocator.baseDirectory.appendingPathComponent(name)
         try FileManager.default.copyItem(at: source, to: dest)
+        // Anything that fails after the copy must not leave an orphaned file in the sandbox.
+        do { return try await describe(dest, name: name, source: source) }
+        catch { try? FileManager.default.removeItem(at: dest); throw error }
+    }
 
+    private func describe(_ dest: URL, name: String, source: URL) async throws -> Track {
         let asset = AVURLAsset(url: dest)
         let (isPlayable, duration, metadata) = try await asset.load(.isPlayable, .duration, .commonMetadata)
         guard isPlayable else {

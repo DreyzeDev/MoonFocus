@@ -74,12 +74,23 @@ struct QueueView: View {
 final class LyricsModel {
     var state: LoadState<Lyrics> = .idle
     private(set) var loadedTrackID: String?
+    /// Answers survive closing and reopening the Lyrics page (the model is recreated each time), so toggling
+    /// the page does not repeat the request. Only definite answers are kept, never errors.
+    private static var cache: [String: Lyrics] = [:]
+    private static var cacheOrder: [String] = []
 
     func load(for track: Track, using client: LRCLIBClient) async {
         guard loadedTrackID != track.id || state.value == nil else { return }
         loadedTrackID = track.id
+        if let hit = Self.cache[track.id] { state = .loaded(hit); return }
         state = .loading
-        do { state = .loaded(try await client.lyrics(for: track)) }
+        do {
+            let result = try await client.lyrics(for: track)
+            Self.cache[track.id] = result
+            Self.cacheOrder.append(track.id)
+            if Self.cacheOrder.count > 30 { Self.cache[Self.cacheOrder.removeFirst()] = nil }
+            state = .loaded(result)
+        }
         catch is CancellationError { loadedTrackID = nil }
         catch { state = .failed(error.localizedDescription) }
     }

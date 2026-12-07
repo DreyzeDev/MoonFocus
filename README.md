@@ -2,14 +2,20 @@
 
 A native iOS (SwiftUI, iOS 17+) music app: Liquid Glass UI on iOS 26 with a material fallback below it, a real AVFoundation audio engine, and a provider abstraction so multiple legitimate music sources can plug in.
 
-## ⚠️ Verification status — read first
+## Verification status — read first
 
-This code was written in a Linux sandbox with **no Swift toolchain or Xcode**. It has been:
+Last full CI run: Codemagic build `6b166dfb` (commit `02aa9ff`, Xcode 26.2, iOS 26.2 simulator).
 
-- ✅ parsed with a Swift grammar (no syntax errors in any file)
-- ❌ **not compiled**, **not unit-tested**, **not run on a simulator or device**
+| Check | Result |
+| --- | --- |
+| MoonCore unit tests | 106 passed, 0 failed |
+| Release device build (unsigned) and IPA | succeeded |
+| UI tests (simulator) | 6 passed; 3 playback tests **skipped** (AVPlayer never leaves `unknown` on Codemagic simulators — environment limitation) |
+| Audio playback on an iPhone | **Reported working by the project owner** after a manual test; the checklist in `docs/IPHONE_TEST_GUIDE.md` has not been recorded step by step, and nothing was verified by the automated tooling |
+| iOS 17–25 appearance / fallback | not observed (no screenshots); no iOS 18-only API is used |
+| Instruments / 60 fps measurements | not done |
 
-Expect a first round of compiler fixes. CI (`.github/workflows/ci.yml`) runs `swift test` on the core package and an `xcodebuild` simulator build on macOS; that is the first real verification.
+Changes made after that run (app icon, import cleanup, lyrics cache — see `docs/RELEASE_AUDIT.md`) are not yet covered by a CI run until they are committed and built.
 
 ## Build
 
@@ -49,8 +55,7 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 - **Apple Music / MusicKit**: not implemented. Needs the MusicKit entitlement/developer token and a separate playback path (`ApplicationMusicPlayer`). The provider layer is ready for it.
 - **SoundCloud**: not implemented. Needs an approved API application and OAuth. No credentials exist in this project.
 - **No** crossfade or equalizer (needs an AVAudioEngine pipeline), accounts/sync backend, followers/public playlists, podcasts, track comments, user uploads, "independent artist" tagging, downloads of catalogue content, premium/subscription features. None are faked in the UI.
-- **Artwork request cancellation**: image loads are de-duplicated and cached but not cancelled when a view disappears.
-- No app icon yet; not tested with VoiceOver/Dynamic Type on a device; performance (60 fps) unmeasured.
+- Not tested with VoiceOver/Dynamic Type on a device; performance (60 fps) unmeasured. No privacy manifest (`PrivacyInfo.xcprivacy`) yet, which App Store submission would require; this project is sideloaded only.
 
 
 ## Phase 3 notes (verification & stabilisation)
@@ -62,5 +67,5 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 - First launch shows a discovery hero (play charting tracks, pick a genre, import files) built only from provider data.
 - Audio session is activated when playback starts, re-applied after a media-services reset, and mid-playback
   item failures are reported.
-- `docs/REAL_DEVICE_TEST_CHECKLIST.md` lists everything that needs a physical iPhone. **None of it is verified yet.**
+- `docs/REAL_DEVICE_TEST_CHECKLIST.md` lists everything that needs a physical iPhone. Only basic playback has been reported working by the owner; the rest is unverified.
 - CI: Codemagic runs MoonCore tests + unsigned device build, and the UI tests on the iOS 26 and iOS 18 simulators on every push to `claude/*`.
