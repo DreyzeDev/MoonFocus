@@ -10,7 +10,7 @@ struct AppearanceView: View {
     var body: some View {
         let settings = app.settings
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.xl) {
+            VStack(alignment: .leading, spacing: Spacing.l) {
                 AppearancePreview(theme: settings.theme, accent: settings.accent.color)
 
                 VStack(alignment: .leading, spacing: Spacing.m) {
@@ -41,7 +41,8 @@ struct AppearanceView: View {
             }
             .padding(.horizontal, Spacing.page)
             .padding(.top, Spacing.m)
-            .padding(.bottom, Spacing.xxl)
+            // Room to bring the accent row above the floating mini player and tab bar.
+            .padding(.bottom, 180)
             .animation(Motion.respecting(reduceMotion, Motion.fade), value: settings.theme)
             .animation(Motion.respecting(reduceMotion, Motion.fade), value: settings.accent)
         }
@@ -132,7 +133,7 @@ private struct ThemeCard: View {
                     .background(color(theme.surfaces.raised), in: Capsule())
                 }
                 .padding(10)
-                .frame(height: 112)
+                .frame(height: 96)
                 .background {
                     ZStack {
                         color(theme.surfaces.background)

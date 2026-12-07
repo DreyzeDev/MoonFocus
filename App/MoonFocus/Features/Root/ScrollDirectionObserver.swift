@@ -42,7 +42,7 @@ struct ScrollDirectionObserver: UIViewRepresentable {
 
         var onScroll: (Bool) -> Void
         let recognizer = UIPanGestureRecognizer()
-        private weak var scrollView: UIScrollView?
+        private var isOverScrollableContent = false
         private var anchor: CGFloat = 0
 
         init(onScroll: @escaping (Bool) -> Void) {
@@ -54,18 +54,15 @@ struct ScrollDirectionObserver: UIViewRepresentable {
             recognizer.delegate = self
         }
 
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            // Horizontal shelves are skipped: the search continues to the vertical scroll view around them.
-            var view = touch.view
-            while let current = view {
-                if let scroll = current as? UIScrollView, scroll.contentSize.height > scroll.bounds.height + 1 {
-                    scrollView = scroll
-                    return true
-                }
-                view = current.superview
+        /// Looked up by position: SwiftUI does not report a view inside the scroll view as the touched one.
+        /// Horizontal shelves are not tall enough to count, so the vertical scroll view around them is found.
+        private static func hasVerticalScrollView(at point: CGPoint, in view: UIView, window: UIWindow) -> Bool {
+            guard !view.isHidden, view.alpha > 0.01 else { return false }
+            if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height + 1,
+               scroll.bounds.contains(scroll.convert(point, from: window)) {
+                return true
             }
-            scrollView = nil
-            return false
+            return view.subviews.contains { hasVerticalScrollView(at: point, in: $0, window: window) }
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer,
@@ -73,8 +70,12 @@ struct ScrollDirectionObserver: UIViewRepresentable {
 
         @objc private func panned() {
             // A sheet on top scrolls its own content; the bar underneath must not react to it.
-            guard scrollView != nil, recognizer.view.flatMap({ $0 as? UIWindow })?.rootViewController?.presentedViewController == nil else { return }
-            if recognizer.state == .began { anchor = 0 }
+            guard let window = recognizer.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return }
+            if recognizer.state == .began {
+                anchor = 0
+                isOverScrollableContent = Self.hasVerticalScrollView(at: recognizer.location(in: window), in: window, window: window)
+            }
+            guard isOverScrollableContent else { return }
             guard recognizer.state == .changed else { return }
             let translation = recognizer.translation(in: recognizer.view)
             guard abs(translation.y) > abs(translation.x) else { return }

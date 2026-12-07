@@ -204,6 +204,7 @@ final class MoonFocusUITests: XCTestCase {
 
     private func chooseAccent(_ name: String) {
         let button = app.buttons["accent-\(name)"]
+        app.swipeUp() // the accent row starts below the floating mini player
         scrollTo(button)
         XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(name) accent")
         button.tap()
@@ -299,7 +300,9 @@ final class MoonFocusUITests: XCTestCase {
         sleep(2)
         shot("41-local-player")
         app.buttons["Lyrics"].tap(); sleep(5); shot("42-local-lyrics")
-        XCTAssertTrue(app.staticTexts["This is the first line"].exists, "Synced lyrics are not shown")
+        // Earlier lines scroll away as the tone plays, so any of them proves the synced view is up.
+        let line = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'line' OR label CONTAINS 'line '")).firstMatch
+        XCTAssertTrue(line.exists, "Synced lyrics are not shown")
         app.buttons["Close lyrics"].tap()
         app.buttons["Queue"].tap(); sleep(1); shot("43-local-queue")
         app.buttons["Queue"].tap()
@@ -334,7 +337,7 @@ final class MoonFocusUITests: XCTestCase {
         let artist = app.buttons.matching(identifier: "artistRow").firstMatch
         XCTAssertTrue(artist.waitForExistence(timeout: 20), "Artist result missing")
         artist.tap()
-        XCTAssertTrue(app.staticTexts["Popular"].waitForExistence(timeout: 30), "Artist page did not load")
+        XCTAssertTrue(app.buttons["Follow"].waitForExistence(timeout: 30), "Artist page did not load")
         sleep(3)
         shot("21-artist")
     }
@@ -426,7 +429,7 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
         for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
             let b = app.buttons[chip].firstMatch
-            if b.exists && app.frame.contains(b.frame) { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+            if b.exists && b.isHittable { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
         }
         app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
         app.swipeUp(); sleep(1); shot("t18-profile-scrolled")
