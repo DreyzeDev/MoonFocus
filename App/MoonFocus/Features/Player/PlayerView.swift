@@ -17,13 +17,19 @@ struct PlayerView: View {
     var body: some View {
         let pb = app.playback
         ZStack {
-            PlayerBackground(palette: app.palette)
+            if page == .lyrics {
+                LyricsBackground(palette: app.palette).transition(.opacity)
+            } else {
+                PlayerBackground(palette: app.palette).transition(.opacity)
+            }
             if let track = pb.current {
                 VStack(spacing: 0) {
                     header
                     pageContent(track)
                         .frame(maxHeight: .infinity)
-                    controls(track)
+                    Group {
+                        if page == .lyrics { lyricsControls } else { controls(track) }
+                    }
                         .padding(.horizontal, 28)
                         .padding(.top, page == .artwork ? 0 : Spacing.m)
                         .padding(.bottom, Spacing.m)
@@ -53,14 +59,28 @@ struct PlayerView: View {
                     .accessibilityHidden(true)
             }
             HStack {
-                Button(action: onDismiss) {
+                Button {
+                    // On the lyrics page the chevron steps back to the player, not out of it.
+                    if page == .lyrics {
+                        withAnimation(Motion.respecting(reduceMotion, Motion.spring)) { page = .artwork }
+                    } else {
+                        onDismiss()
+                    }
+                } label: {
                     Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Close player")
+                .accessibilityLabel(page == .lyrics ? "Close lyrics" : "Close player")
                 Spacer()
                 if page != .artwork {
-                    Text(page == .queue ? "Queue" : "Lyrics").font(AppFont.headline).foregroundStyle(Theme.textPrimary)
+                    VStack(spacing: 1) {
+                        Text(page == .queue ? "Queue" : app.playback.current?.title ?? "Lyrics")
+                            .font(AppFont.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                        if page == .lyrics, let artist = app.playback.current?.artistName {
+                            Text(artist).font(AppFont.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .lineLimit(1)
                         .transition(.opacity)
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
@@ -89,6 +109,32 @@ struct PlayerView: View {
             LyricsView(track: track).transition(.opacity)
         case .queue:
             QueueView().transition(.opacity)
+        }
+    }
+
+    /// The lyrics page keeps only the position bar and play/pause, so the words get the screen.
+    private var lyricsControls: some View {
+        let pb = app.playback
+        let failed = { if case .failed = pb.state { return true }; return false }()
+        return VStack(spacing: Spacing.s) {
+            if case .failed(let message) = pb.state {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(AppFont.caption).foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            PlayerScrubber()
+            Button { Haptics.medium(); pb.togglePlayPause() } label: {
+                ZStack {
+                    if pb.state == .loading { ProgressView().tint(.black) }
+                    else if failed { Image(systemName: "arrow.clockwise").font(.system(size: 24, weight: .semibold)) }
+                    else { Image(systemName: pb.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 26)).contentTransition(.symbolEffect(.replace)) }
+                }
+                .foregroundStyle(.black).frame(width: 64, height: 64)
+                .background(.white, in: Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(failed ? "Retry" : pb.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("playerPlayPause")
         }
     }
 
@@ -241,6 +287,26 @@ struct PlayerBackground: View {
         .animation(.easeInOut(duration: 0.6), value: palette)
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+}
+
+/// A flat colour taken from the artwork. Brightness is held in a middle band so that both the white
+/// (sung) and the black (upcoming) lyric lines stay readable on it.
+struct LyricsBackground: View {
+    let palette: ArtworkPalette
+
+    var body: some View {
+        color.ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.6), value: palette)
+            .accessibilityHidden(true)
+    }
+
+    private var color: Color {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(palette.primary).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        // Grey artwork has no hue to borrow, so it gets the app's moonlight blue.
+        if saturation < 0.12 { hue = 0.63; saturation = 0.45 }
+        return Color(hue: hue, saturation: min(max(saturation, 0.45), 0.8), brightness: 0.6)
     }
 }
 

@@ -22,6 +22,7 @@ final class MoonFocusUITests: XCTestCase {
 
     private func tab(_ name: String) {
         let b = app.buttons[name].firstMatch
+        if !b.exists { app.swipeDown() } // the tab bar hides while content is scrolled down
         XCTAssertTrue(b.waitForExistence(timeout: 10), "tab \(name) missing")
         b.tap()
     }
@@ -135,6 +136,24 @@ final class MoonFocusUITests: XCTestCase {
         }
     }
 
+    // MARK: Tab bar
+
+    func testTabBarHidesWhileScrollingDown() {
+        XCTAssertTrue(app.buttons["welcomePlay"].waitForExistence(timeout: 40) || app.staticTexts["Trending now"].waitForExistence(timeout: 5))
+        sleep(4) // let the shelves load so Home is long enough to scroll
+        let explore = app.buttons["Explore"].firstMatch
+        XCTAssertTrue(explore.exists, "Tab bar missing before scrolling")
+        app.scrollViews.firstMatch.swipeUp()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: explore)
+        waitForExpectations(timeout: 10)
+        shot("60-tabbar-hidden")
+        app.scrollViews.firstMatch.swipeDown()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: explore)
+        waitForExpectations(timeout: 10)
+        sleep(1)
+        shot("61-tabbar-back")
+    }
+
     // MARK: Themes
 
     func testLocalFileThemes() {
@@ -228,6 +247,7 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Lyrics"].tap()
         sleep(6)
         shot("12-lyrics")
+        app.buttons["Close lyrics"].tap()
         app.buttons["Queue"].tap()
         sleep(1)
         shot("13-queue")
@@ -259,7 +279,9 @@ final class MoonFocusUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Close player"].waitForExistence(timeout: 10), "Full player did not open")
         sleep(2)
         shot("41-local-player")
-        app.buttons["Lyrics"].tap(); sleep(3); shot("42-local-lyrics")
+        app.buttons["Lyrics"].tap(); sleep(5); shot("42-local-lyrics")
+        XCTAssertTrue(app.staticTexts["This is the first line"].exists, "Synced lyrics are not shown")
+        app.buttons["Close lyrics"].tap()
         app.buttons["Queue"].tap(); sleep(1); shot("43-local-queue")
         app.buttons["Queue"].tap()
         let playPause = app.buttons["playerPlayPause"]
@@ -362,6 +384,7 @@ final class MoonFocusUITests: XCTestCase {
                         if mini.waitForExistence(timeout: 10) {
                             mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(3); shot("t12-player")
                             app.buttons["Lyrics"].tap(); sleep(6); shot("t13-lyrics")
+                            app.buttons["Close lyrics"].tap()
                             app.buttons["Queue"].tap(); sleep(1); shot("t14-queue")
                             app.buttons["Close player"].tap()
                         }

@@ -82,6 +82,7 @@ final class LyricsModel {
     func load(for track: Track, using client: LRCLIBClient) async {
         guard loadedTrackID != track.id || state.value == nil else { return }
         loadedTrackID = track.id
+        if let fixture = Self.uiTestLyrics(for: track) { state = .loaded(fixture); return }
         if let hit = Self.cache[track.id] { state = .loaded(hit); return }
         state = .loading
         do {
@@ -93,6 +94,15 @@ final class LyricsModel {
         }
         catch is CancellationError { loadedTrackID = nil }
         catch { state = .failed(error.localizedDescription) }
+    }
+
+    /// The UI tests' generated tone has no entry in any lyrics database; these placeholder lines let them
+    /// check the synced layout. Only active under the `-UITesting` launch argument.
+    private static func uiTestLyrics(for track: Track) -> Lyrics? {
+        guard ProcessInfo.processInfo.arguments.contains("-UITesting"), track.title == "UITest Tone" else { return nil }
+        let words = ["This is the first line", "A second line follows it", "The third one is a little longer than the others",
+                     "Fourth line", "Fifth line keeps going", "Sixth line of the test", "Seventh line", "The last line"]
+        return .synced(words.enumerated().map { LyricLine(time: Double($0.offset) * 2, text: $0.element) })
     }
 }
 
@@ -130,8 +140,8 @@ struct LyricsView: View {
     private func plainView(_ text: String) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
-                Text("Lyrics are not time-synced for this track.").font(AppFont.caption).foregroundStyle(Theme.textTertiary)
-                Text(text).font(.system(size: 22, weight: .semibold)).lineSpacing(8).foregroundStyle(Theme.textPrimary.opacity(0.9))
+                Text("Lyrics are not time-synced for this track.").font(AppFont.caption).foregroundStyle(.white.opacity(0.8))
+                Text(text).font(.system(size: 26, weight: .bold)).lineSpacing(10).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 28).padding(.vertical, Spacing.xl)
@@ -144,7 +154,7 @@ struct LyricsView: View {
     }
 }
 
-/// Time-synced lyrics. The current line is full-strength, the rest recede; tapping a line seeks
+/// Time-synced lyrics: sung lines are white, upcoming ones black on the artwork colour; tapping a line seeks
 /// (only when the track is full-length, since 30 s previews do not line up with the timestamps).
 /// Manual scrolling pauses auto-follow until the user taps "Current line" or the lyrics sit idle for 5 s.
 struct SyncedLyrics: View {
@@ -159,10 +169,10 @@ struct SyncedLyrics: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 26) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     if !canSync {
                         Label("30-second preview: lyrics are shown without highlighting.", systemImage: "info.circle")
-                            .font(AppFont.caption).foregroundStyle(Theme.textTertiary)
+                            .font(AppFont.caption).foregroundStyle(.white.opacity(0.8))
                     }
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                         LyricLineView(text: line.text, state: lineState(i), canSync: canSync) {
@@ -174,7 +184,7 @@ struct SyncedLyrics: View {
                         .id(i)
                     }
                 }
-                .padding(.horizontal, 28).padding(.vertical, 120)
+                .padding(.horizontal, 24).padding(.top, 48).padding(.bottom, 200)
             }
             .scrollIndicators(.hidden)
             // Any manual drag pauses auto-follow; it comes back after 5 s of stillness.
@@ -202,8 +212,8 @@ struct SyncedLyrics: View {
                         scroll(proxy, to: active)
                     } label: {
                         Label("Current line", systemImage: "arrow.down.to.line").font(AppFont.subhead.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary).padding(.horizontal, 16).padding(.vertical, 10)
-                            .glass(in: Capsule(), interactive: true)
+                            .foregroundStyle(.black).padding(.horizontal, 16).padding(.vertical, 10)
+                            .background(.white, in: Capsule())
                     }
                     .padding(.bottom, Spacing.s)
                     .transition(.opacity)
@@ -226,7 +236,7 @@ struct SyncedLyrics: View {
     }
 }
 
-/// One lyric line. Only opacity animates (cheap); no per-line scaling or blur.
+/// One lyric line. Only colour animates (cheap); no per-line scaling or blur.
 private struct LyricLineView: View {
     enum LineState { case current, past, upcoming, plain }
     let text: String
@@ -238,7 +248,7 @@ private struct LyricLineView: View {
         Text(text.isEmpty ? "♪" : text)
             .font(.system(size: 28, weight: .bold))
             .lineSpacing(4)
-            .foregroundStyle(Theme.textPrimary.opacity(opacity))
+            .foregroundStyle(color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
@@ -247,12 +257,12 @@ private struct LyricLineView: View {
             .accessibilityHint(canSync ? "Double tap to jump to this line" : "")
     }
 
-    private var opacity: Double {
+    private var color: Color {
         switch state {
-        case .current: return 1
-        case .past: return 0.4
-        case .upcoming: return 0.55
-        case .plain: return 0.85
+        case .current: return .white
+        case .past: return .white.opacity(0.75)
+        case .upcoming: return .black.opacity(0.85)
+        case .plain: return .white
         }
     }
 }

@@ -68,6 +68,8 @@ final class AppModel {
 
     var selectedTab: AppTab = .home
     var isPlayerPresented = false
+    /// Set while the user scrolls down, cleared on scrolling back up or changing screens.
+    var isTabBarHidden = false
     var palette = ArtworkPalette.neutral
     /// Track currently being added to a playlist (drives the sheet).
     var trackToAdd: Track?

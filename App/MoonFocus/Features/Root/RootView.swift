@@ -34,7 +34,13 @@ struct RootView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     FloatingTabBar(selection: $app.selectedTab)
+                        .opacity(app.isTabBarHidden ? 0 : 1)
+                        .allowsHitTesting(!app.isTabBarHidden)
+                        .accessibilityHidden(app.isTabBarHidden)
                 }
+                // Offset instead of removal: the safe area keeps its height, so scrolling content does not jump.
+                // The mini player slides into the place the tab bar leaves.
+                .offset(y: app.isTabBarHidden ? FloatingTabBar.height + Spacing.s : 0)
             }
             .padding(.horizontal, Spacing.l)
             .padding(.bottom, Spacing.xs)
@@ -43,7 +49,15 @@ struct RootView: View {
             .background(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea().allowsHitTesting(false)
+                    .opacity(app.isTabBarHidden && app.playback.current == nil ? 0 : 1)
             }
+          }
+          .background {
+              ScrollDirectionObserver { scrollingDown in
+                  // VoiceOver users reach the tabs by swiping, so the bar never hides for them.
+                  let hidden = scrollingDown && !UIAccessibility.isVoiceOverRunning
+                  if !app.isPlayerPresented, app.isTabBarHidden != hidden { app.isTabBarHidden = hidden }
+              }
           }
           // The floating bars stay put behind the keyboard instead of riding on top of it.
           .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -58,7 +72,11 @@ struct RootView: View {
         .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.toast)
         .animation(Motion.respecting(reduceMotion, Motion.expand), value: app.isPlayerPresented)
         .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.playback.current?.id)
-        .onChange(of: app.selectedTab) { _, tab in visited.insert(tab) }
+        .animation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.28)), value: app.isTabBarHidden)
+        .onChange(of: app.selectedTab) { _, tab in
+            visited.insert(tab)
+            app.isTabBarHidden = false
+        }
         .onChange(of: app.playback.current?.id) { _, _ in app.updatePalette() }
         .sheet(item: $app.trackToAdd) { track in AddToPlaylistSheet(track: track) }
     }
@@ -79,6 +97,9 @@ struct RootView: View {
 }
 
 struct FloatingTabBar: View {
+    /// Button height plus the capsule's padding.
+    static let height: CGFloat = 54
+
     @Environment(AppModel.self) private var app
     @Binding var selection: AppTab
     @Namespace private var indicator
