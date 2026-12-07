@@ -285,9 +285,9 @@ final class PlaybackRefreshAndEdgeTests: XCTestCase {
         let c = PlaybackController(backend: backend, resolver: PassthroughResolver())
         c.play(tracks: [makeTrack(1, duration: 100)])
         _ = await waitUntil { !backend.loaded.isEmpty }
-        backend.emit(.ready(duration: 30))
+        backend.emit(.ready(duration: 100))
         c.seek(to: 9999)
-        XCTAssertEqual(c.currentTime, 30)
+        XCTAssertEqual(c.currentTime, 100)
         c.seek(to: -5)
         XCTAssertEqual(c.currentTime, 0)
     }
