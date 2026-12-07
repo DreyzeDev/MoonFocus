@@ -41,13 +41,15 @@ struct AppearanceView: View {
             }
             .padding(.horizontal, Spacing.page)
             .padding(.top, Spacing.m)
-            // Room to bring the accent row above the floating mini player and tab bar.
-            .padding(.bottom, 180)
+            .padding(.bottom, Spacing.xxl)
             .animation(Motion.respecting(reduceMotion, Motion.fade), value: settings.theme)
             .animation(Motion.respecting(reduceMotion, Motion.fade), value: settings.accent)
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
+        // Choosing a look gets the whole screen: no tab bar, no mini player.
+        .onAppear { app.isChromeHidden = true }
+        .onDisappear { app.isChromeHidden = false }
     }
 }
 

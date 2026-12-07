@@ -71,6 +71,8 @@ final class AppModel {
     var isPlayerPresented = false
     /// Set while the user scrolls down, cleared on scrolling back up or changing screens.
     var isTabBarHidden = false
+    /// Set by screens that take the whole display: the tab bar and the mini player both leave.
+    var isChromeHidden = false
     var palette = ArtworkPalette.neutral
     /// Track currently being added to a playlist (drives the sheet).
     var trackToAdd: Track?

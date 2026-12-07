@@ -170,26 +170,29 @@ final class MoonFocusUITests: XCTestCase {
         shot("49-settings")
         appearance.tap()
         for theme in ["moon", "ocean", "plum", "forest", "ember", "paper"] {
-            tab("Profile")
             let swatch = app.buttons["theme-\(theme)"]
-            XCTAssertTrue(swatch.waitForExistence(timeout: 10), "No \(theme) theme in Settings")
+            XCTAssertTrue(swatch.waitForExistence(timeout: 10), "No \(theme) theme on Appearance")
             swatch.tap()
             XCTAssertTrue(swatch.isSelected, "\(theme) theme was not selected")
+            XCTAssertFalse(app.buttons["Home"].exists, "The tab bar must be gone on Appearance")
+            XCTAssertFalse(mini.exists, "The mini player must be gone on Appearance")
             sleep(1)
             shot("50-\(theme)-settings")
+            leaveAppearance()
             tab("Home")
             sleep(3)
             shot("51-\(theme)-home")
+            tab("Profile")
+            appearance.tap()
         }
         // Accent colours, on the light theme and on a dark one.
-        tab("Profile")
         chooseAccent("rose"); shot("57-paper-rose")
-        app.swipeDown()
         app.buttons["theme-ocean"].tap()
         chooseAccent("mint"); shot("58-ocean-mint")
-        app.swipeDown()
         app.buttons["theme-paper"].tap()
         chooseAccent("moon")
+        leaveAppearance()
+        XCTAssertTrue(mini.waitForExistence(timeout: 10), "The mini player did not come back")
         // The light theme is the one most likely to break contrast, so capture more of it.
         tab("Explore"); sleep(6); shot("52-paper-explore")
         tab("Search"); sleep(4); shot("53-paper-search")
@@ -202,9 +205,13 @@ final class MoonFocusUITests: XCTestCase {
         sleep(1); shot("56-paper-after-player")
     }
 
+    private func leaveAppearance() {
+        app.navigationBars["Appearance"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Did not return to Settings")
+    }
+
     private func chooseAccent(_ name: String) {
         let button = app.buttons["accent-\(name)"]
-        app.swipeUp() // the accent row starts below the floating mini player
         scrollTo(button)
         XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(name) accent")
         button.tap()

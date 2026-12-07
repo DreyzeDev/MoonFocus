@@ -6,6 +6,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var playerNamespace
     @State private var visited: Set<AppTab> = [.home]
+    /// Further than the bottom bars are tall, home indicator area included.
+    private static let offscreen: CGFloat = 200
 
     var body: some View {
         @Bindable var app = app
@@ -34,13 +36,18 @@ struct RootView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     FloatingTabBar(selection: $app.selectedTab)
+                        // Pushed far enough to leave the screen, not just fade where it stands.
+                        .offset(y: app.isTabBarHidden ? Self.offscreen : 0)
                         .opacity(app.isTabBarHidden ? 0 : 1)
                         .allowsHitTesting(!app.isTabBarHidden)
                         .accessibilityHidden(app.isTabBarHidden)
                 }
                 // Offset instead of removal: the safe area keeps its height, so scrolling content does not jump.
                 // The mini player slides into the place the tab bar leaves.
-                .offset(y: app.isTabBarHidden ? FloatingTabBar.height + Spacing.s : 0)
+                .offset(y: app.isChromeHidden ? Self.offscreen : app.isTabBarHidden ? FloatingTabBar.height + Spacing.s : 0)
+                .opacity(app.isChromeHidden ? 0 : 1)
+                .allowsHitTesting(!app.isChromeHidden)
+                .accessibilityHidden(app.isChromeHidden)
             }
             .padding(.horizontal, Spacing.l)
             .padding(.bottom, Spacing.xs)
@@ -49,7 +56,7 @@ struct RootView: View {
             .background(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                     .ignoresSafeArea().allowsHitTesting(false)
-                    .opacity(app.isTabBarHidden && app.playback.current == nil ? 0 : 1)
+                    .opacity(app.isChromeHidden || (app.isTabBarHidden && app.playback.current == nil) ? 0 : 1)
             }
           }
           .background {
@@ -73,6 +80,7 @@ struct RootView: View {
         .animation(Motion.respecting(reduceMotion, Motion.expand), value: app.isPlayerPresented)
         .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.playback.current?.id)
         .animation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.28)), value: app.isTabBarHidden)
+        .animation(Motion.respecting(reduceMotion, .easeInOut(duration: 0.28)), value: app.isChromeHidden)
         .onChange(of: app.selectedTab) { _, tab in
             visited.insert(tab)
             app.isTabBarHidden = false
