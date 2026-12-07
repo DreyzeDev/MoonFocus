@@ -7,6 +7,8 @@ public enum AudioBackendEvent: Sendable {
     case finished
     case failed(String)
     case buffering(Bool)
+    /// A player with controls of its own (YouTube's) was paused or resumed there.
+    case playingChanged(Bool)
 }
 
 /// Thin wrapper over the real audio stack (AVPlayer in the app, a mock in tests).
@@ -329,6 +331,11 @@ public final class PlaybackController {
             if (state == .playing || state == .paused), t != currentTime { currentTime = t }
         case .buffering(let b):
             isBuffering = b
+        case .playingChanged(let playing):
+            guard state == (playing ? .paused : .playing) else { return }
+            wantsToPlay = playing
+            state = playing ? .playing : .paused
+            publishNowPlaying()
         case .finished:
             if queue.advance(userInitiated: false) != nil {
                 startCurrent(autoplay: true)

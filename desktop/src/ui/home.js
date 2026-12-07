@@ -9,7 +9,7 @@ import { sky } from './effects.js'
 function startCard(tracks, go) {
   return h('div', { class: 'hero' },
     h('h2', {}, 'Start listening'),
-    h('p', {}, 'Play full songs from independent artists on Audius, pick a genre, or import your own files. Well-known hits can be found through YouTube in Search.'),
+    h('p', {}, 'Play full songs from independent artists on Audius, pick a genre, or import your own files. For any other song, type its name in Search and press Enter to find it on YouTube.'),
     h('div', { class: 'buttons' },
       h('button', { class: 'button primary', onclick: () => playFrom(tracks, 0) }, icon('play', { solid: true }), 'Play'),
       h('button', { class: 'button', onclick: () => shufflePlay(tracks) }, icon('shuffle'), 'Shuffle')),

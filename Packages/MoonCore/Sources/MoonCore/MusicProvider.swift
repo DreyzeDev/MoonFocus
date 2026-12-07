@@ -136,6 +136,8 @@ public final class ProviderRegistry: @unchecked Sendable, TrackResolving {
     }
 
     public func resolve(_ track: Track) async throws -> Track {
+        // YouTube songs are played by YouTube's own player; there is no stream address to refresh.
+        if track.provider == .youtube { return track }
         guard let p = provider(track.provider) else { throw ProviderError.trackUnavailable }
         if p.isFresh(track) { return track }
         return try await p.track(id: track.remoteID)

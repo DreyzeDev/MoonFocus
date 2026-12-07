@@ -34,6 +34,6 @@ export async function settings({ go }) {
     section('Music sources', h('div', { class: 'section' },
       source('My Files', 'Audio files you add from this computer. Plays in full, works offline.'),
       source('Audius', "Full-length songs uploaded by artists to Audius, mostly independent music. Major-label hits usually aren't there."),
-      source('YouTube', "Search from the Search tab. Videos play in YouTube's own player."))),
+      source('YouTube', "Type a song in Search and press Enter. It plays in YouTube's own player, which stays on screen."))),
   ]
 }

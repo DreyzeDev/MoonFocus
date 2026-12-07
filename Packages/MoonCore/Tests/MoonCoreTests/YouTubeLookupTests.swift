@@ -15,6 +15,21 @@ final class YouTubeLookupTests: XCTestCase {
         XCTAssertEqual(videos.first?.thumbnailURL?.absoluteString, "https://i.ytimg.com/vi/YQHsXMglC9A/mqdefault.jpg")
     }
 
+    func testAVideoBecomesAPlayableSongWithCleanNames() async throws {
+        let video = YouTubeVideo(videoId: "YQHsXMglC9A", title: "Adele - Hello (Official Music Video)", channel: "AdeleVEVO", durationSec: 367)
+        let track = video.track
+        XCTAssertEqual(track.artistName, "Adele")
+        XCTAssertEqual(track.title, "Hello")
+        XCTAssertTrue(track.isPlayable)
+        let resolved = try await ProviderRegistry().resolve(track)
+        XCTAssertEqual(resolved.streamURL?.absoluteString, "moonyoutube://video/YQHsXMglC9A")
+    }
+
+    func testArtistComesFromTheChannelWhenTheTitleHasNone() {
+        let video = YouTubeVideo(videoId: "YQHsXMglC9A", title: "Hello", channel: "Adele - Topic", durationSec: 1)
+        XCTAssertEqual(video.track.artistName, "Adele")
+    }
+
     func testDailyLimitAndOutageAreDistinct() async {
         for (status, expected) in [(429, YouTubeLookupError.dailyLimit), (503, .unavailable), (200, .unavailable)] {
             do {

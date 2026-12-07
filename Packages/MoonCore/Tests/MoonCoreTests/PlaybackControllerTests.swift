@@ -34,6 +34,14 @@ final class PlaybackControllerTests: XCTestCase {
         XCTAssertEqual(controller.state, .playing)
     }
 
+    func testPausingInThePlayersOwnControlsIsReflected() async {
+        await start()
+        backend.emit(.playingChanged(false))
+        XCTAssertEqual(controller.state, .paused)
+        backend.emit(.playingChanged(true))
+        XCTAssertEqual(controller.state, .playing)
+    }
+
     func testTrackFinishAdvancesToNext() async {
         await start()
         backend.emit(.finished)

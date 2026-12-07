@@ -72,7 +72,7 @@ struct SettingsView: View {
 
             Section("About") {
                 HStack { Text("Version"); Spacer(); Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.textSecondary) }
-                Text("Lyrics are provided by LRCLIB. Songs are streamed from Audius; YouTube videos play in YouTube's own player.").font(AppFont.caption).foregroundStyle(Theme.textSecondary)
+                Text("Lyrics are provided by LRCLIB. Songs are streamed from Audius; YouTube songs play in YouTube's own player, which stays on screen and stops in the background.").font(AppFont.caption).foregroundStyle(Theme.textSecondary)
             }
             .listRowBackground(Theme.surface)
         }

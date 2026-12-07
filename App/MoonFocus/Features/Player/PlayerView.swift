@@ -93,6 +93,20 @@ struct PlayerView: View {
 
     @ViewBuilder private func pageContent(_ track: Track) -> some View {
         switch page {
+        case .artwork where track.provider == .youtube:
+            // Empty space that `YouTubeDock` covers with YouTube's player.
+            Color.clear
+                .frame(height: 220)
+                .background {
+                    GeometryReader { slot in
+                        Color.clear
+                            .onAppear { app.videoSlot = slot.frame(in: .global) }
+                            .onChange(of: slot.frame(in: .global)) { _, frame in app.videoSlot = frame }
+                    }
+                }
+                .onDisappear { app.videoSlot = nil }
+                .padding(.horizontal, 20)
+                .frame(maxHeight: .infinity)
         case .artwork:
             let paused = !app.playback.isPlaying
             ArtworkView(url: track.artworkURL, cornerRadius: 22, pixelSize: 700)

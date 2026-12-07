@@ -10,6 +10,7 @@ final class MoonFocusUITests: XCTestCase {
         app.launchArguments = ["-UITesting"]
         // Local-file tests play a generated tone from "My Files", independent of network streaming.
         if name.contains("LocalFile") { app.launchArguments.append("-UITestTone") }
+        if name.contains("YouTube") { app.launchArguments.append("-UITestYouTube") }
         app.launch()
     }
 
@@ -364,33 +365,36 @@ final class MoonFocusUITests: XCTestCase {
 
     // MARK: YouTube
 
-    /// Needs the lookup server and its quota, so an unreachable service is reported, not failed.
-    func testYouTubeSearch() throws {
+    /// The search answer is fixed; playback is YouTube's real player, which may refuse a CI machine.
+    func testYouTubeSongsPlayInThePlayer() throws {
         tab("Search")
         let field = app.textFields["Songs, artists, albums, playlists"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("adele hello")
         app.keyboards.buttons["Search"].firstMatch.tap()
-        let find = app.buttons["youtubeSearch"]
-        scrollTo(find)
-        XCTAssertTrue(find.waitForExistence(timeout: 20), "No YouTube search button")
-        find.tap()
-        let video = app.buttons.matching(identifier: "youtubeResult").firstMatch
-        let note = app.staticTexts["youtubeMessage"]
-        let deadline = Date().addingTimeInterval(40)
-        while Date() < deadline, !video.exists, !note.exists { sleep(1) }
-        if !video.exists {
-            shot("70-youtube-unavailable")
-            throw XCTSkip("YouTube lookup unavailable: \(note.exists ? note.label : "no answer")")
-        }
-        scrollTo(video)
+        let song = app.buttons.matching(identifier: "youtubeResult").firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: 20), "No YouTube results")
         shot("70-youtube-results")
-        video.tap()
-        XCTAssertTrue(app.buttons["Close video"].waitForExistence(timeout: 10), "Video sheet did not open")
-        sleep(10)
-        shot("71-youtube-player")
-        app.buttons["Close video"].tap()
+        song.tap()
+        let mini = app.otherElements["miniPlayer"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 10), "A YouTube song must use the mini player")
+        let dock = app.descendants(matching: .any).matching(identifier: "youtubeDock").firstMatch
+        XCTAssertTrue(dock.waitForExistence(timeout: 10), "YouTube's player must be on screen")
+        let started = waitUntil(timeout: 40) { self.playedSeconds(mini) >= 3 }
+        shot("71-youtube-corner")
+        let value = mini.value as? String ?? "-"
+        mini.tap()
+        XCTAssertTrue(app.buttons["Close player"].waitForExistence(timeout: 10))
+        sleep(3)
+        shot("72-youtube-player")
+        if !started { throw XCTSkip("YouTube did not play on this machine: \(value)") }
+    }
+
+    /// Whole seconds played, from the mini player's test-only value "... time=12/213; ...".
+    private func playedSeconds(_ mini: XCUIElement) -> Int {
+        guard let value = mini.value as? String, let range = value.range(of: "time=") else { return 0 }
+        return Int(value[range.upperBound...].prefix { $0.isNumber }) ?? 0
     }
 
     // MARK: Library / playlists

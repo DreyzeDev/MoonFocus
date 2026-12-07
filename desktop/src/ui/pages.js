@@ -96,7 +96,7 @@ export async function search({ go }) {
     results.replaceChildren(state('search', 'Searching…'))
     try {
       const found = await audius.search(query)
-      if (request === latest) results.replaceChildren(...searchResults(found, query, go), ...videoSearch(query))
+      if (request === latest) results.replaceChildren(...videoSearch(query), ...searchResults(found, query, go))
     } catch (error) {
       console.error('Search failed:', error.message)
       if (request !== latest) return
@@ -113,6 +113,13 @@ export async function search({ go }) {
   const input = h('input', {
     id: 'searchField', placeholder: 'Songs, artists, albums, playlists', value: lastQuery, 'aria-label': 'Search',
     oninput: (event) => type(event.target.value),
+    // Enter also asks YouTube; typing alone does not, because its daily quota is small.
+    onkeydown: async (event) => {
+      if (event.key !== 'Enter') return
+      clearTimeout(timer)
+      await run()
+      results.querySelector('#youtubeSearch')?.click()
+    },
   })
   const clear = iconButton('close', 'Clear search', () => { input.value = ''; type(''); input.focus() })
   run()

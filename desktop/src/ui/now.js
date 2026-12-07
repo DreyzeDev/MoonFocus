@@ -9,6 +9,7 @@ import {
   back, cycleRepeat, duration, getQueue, isPaused, jumpTo, nowPlaying, position, removeFromQueue,
   seek, setVolume, skip, toggle, toggleShuffle, volume,
 } from './player.js'
+import { dockVideo } from './youtube-player.js'
 
 const root = document.getElementById('now')
 let view = 'player'
@@ -26,6 +27,7 @@ export function openPlayer() {
 
 export function closePlayer() {
   root.hidden = true
+  dockVideo()
   lyrics = { key: null, lines: [], nodes: [], sung: -1 }
 }
 
@@ -138,6 +140,8 @@ async function lyricsList(track) {
 
 /** The cover, as a turning record or flat; a click switches between them. */
 function cover(track) {
+  // YouTube's player takes the cover's place; see youtube-player.js.
+  if (track.provider === 'youtube') return h('div', { class: 'video-slot' })
   const vinyl = getLibrary().vinyl
   const flip = () => {
     update((s) => ({ ...s, vinyl: !s.vinyl }))
@@ -166,6 +170,7 @@ export function renderNow() {
   root.classList.toggle('lyrics', view === 'lyrics')
   root.style.setProperty('--tint', tint(track.key))
   root.replaceChildren(h('div', { class: 'column' }, layout(track)))
+  dockVideo(root.querySelector('.video-slot'))
   if (view === 'lyrics') lyricsList(track)
   tick()
 }

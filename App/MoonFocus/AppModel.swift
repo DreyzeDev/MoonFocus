@@ -65,7 +65,9 @@ final class AppModel {
     let search: SearchModel
     let recommendations: RecommendationService
     let lyrics = LRCLIBClient()
-    let youtube = YouTubeLookup()
+    let youtube = ProcessInfo.processInfo.arguments.contains("-UITestYouTube")
+        ? YouTubeLookup(http: FixedYouTubeAnswer()) : YouTubeLookup()
+    let youtubePlayer = YouTubeBackend()
 
     var selectedTab: AppTab = .home
     var isPlayerPresented = false
@@ -73,6 +75,8 @@ final class AppModel {
     var isTabBarHidden = false
     /// Set by screens that take the whole display: the tab bar and the mini player both leave.
     var isChromeHidden = false
+    /// Where the full player wants YouTube's player, in screen coordinates.
+    var videoSlot: CGRect?
     var palette = ArtworkPalette.neutral
     /// Track currently being added to a playlist (drives the sheet).
     var trackToAdd: Track?
@@ -106,7 +110,7 @@ final class AppModel {
         registry = ProviderRegistry([local, AudiusProvider()])
         library = LibraryStore(store: store, persistence: .debounced(milliseconds: 400))
         library.recordsHistory = settings.recordsHistory
-        playback = PlaybackController(backend: backend, resolver: registry)
+        playback = PlaybackController(backend: RoutingBackend(audio: backend, video: youtubePlayer), resolver: registry)
         let reg = registry
         search = SearchModel(store: store) { q, scopes, limit in try await reg.search(q, scopes: scopes, limit: limit) }
         recommendations = RecommendationService(registry: registry)

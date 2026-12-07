@@ -75,6 +75,10 @@ struct RootView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .zIndex(10)
           }
+
+          if app.playback.current?.provider == .youtube {
+              YouTubeDock().zIndex(11)
+          }
         }
         .animation(Motion.respecting(reduceMotion, Motion.spring), value: app.toast)
         .animation(Motion.respecting(reduceMotion, Motion.expand), value: app.isPlayerPresented)

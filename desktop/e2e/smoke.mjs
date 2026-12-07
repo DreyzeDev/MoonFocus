@@ -119,8 +119,55 @@ try {
   await page.getByRole('heading', { name: 'Songs' }).waitFor({ timeout: 30000 })
   await page.waitForTimeout(2000)
   await shot('09-search-results')
-  await page.getByRole('button', { name: /Search YouTube for/ }).click()
-  await page.getByText(/YouTube search|No videos|limit/).or(page.locator('#main .row .meta', { hasText: '·' })).first().waitFor({ timeout: 30000 })
+  // The search answer is fixed here (the server's key may be absent); playback is YouTube's real player.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('youtube:search')
+    ipcMain.handle('youtube:search', () => ({ videos: [
+      { videoId: 'dQw4w9WgXcQ', title: 'Rick Astley - Never Gonna Give You Up (Official Music Video)', channel: 'Rick Astley', durationSec: 213 },
+      { videoId: 'YQHsXMglC9A', title: 'Adele - Hello (Official Music Video)', channel: 'AdeleVEVO', durationSec: 367 },
+    ] }))
+  })
+  await page.locator('#searchField').press('Enter')
+  await page.locator('#main button.track', { hasText: 'Never Gonna Give You Up' }).click()
+  const video = () => page.evaluate(async () => {
+    const { position, duration, isPaused, nowPlaying } = await import('app://moonfocus/ui/player.js')
+    return { time: position(), duration: duration(), paused: isPaused(), title: nowPlaying().title }
+  })
+  // waitForFunction does not await an async check, so poll from here.
+  const until = async (check, what) => {
+    for (let tries = 0; tries < 180; tries += 1) {
+      if (await check()) return
+      await page.waitForTimeout(500)
+    }
+    throw new Error(`timed out waiting for ${what}: ${JSON.stringify(await video())}`)
+  }
+  const videoPast = (seconds) => until(async () => (await video()).time > seconds, `${seconds} s of video`)
+  await videoPast(5)
+  const corner = await page.locator('#video').boundingBox()
+  assert.ok(corner.width >= 200 && corner.height >= 200, 'YouTube needs a player of at least 200x200')
+  await shot('09b-youtube-corner')
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.waitForTimeout(1500)
+  const stopped = (await video()).time
+  await page.waitForTimeout(1500)
+  const after = await video()
+  assert.ok(after.time - stopped < 0.3, `pause must stop the video: ${stopped} -> ${JSON.stringify(after)}`)
+  await page.getByRole('button', { name: 'Open player' }).click()
+  await now.locator('.video-slot').waitFor()
+  await page.waitForTimeout(800)
+  const slot = await now.locator('.video-slot').boundingBox()
+  const placed = await page.locator('#video').boundingBox()
+  assert.ok(Math.abs(slot.y - placed.y) < 3 && Math.abs(slot.width - placed.width) < 3, 'the video must sit in the cover place')
+  await now.getByRole('button', { name: 'Play', exact: true }).click()
+  await videoPast(stopped + 2)
+  await shot('09c-youtube-player')
+  await page.evaluate(async () => (await import('app://moonfocus/ui/player.js')).seek(209))
+  await until(async () => (await video()).title === 'Hello', 'the next song')
+  await videoPast(2)
+  await now.getByRole('button', { name: 'Close player' }).click()
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  step('YouTube songs play in the queue: pause, seek, the next one follows by itself')
+
   await page.locator('#main').getByRole('button', { name: 'Artists', exact: true }).click()
   await page.locator('#main .card.circle').first().click()
   await page.getByRole('button', { name: 'Follow', exact: true }).click()
@@ -137,6 +184,7 @@ try {
   await page.locator('#main').getByRole('button', { name: 'My Files' }).click()
   await page.locator('#main button.track', { hasText: 'Tone' }).click()
   await playedPast(1)
+  assert.equal(await page.locator('#video').isVisible(), false, 'the video must leave for other songs')
   await page.evaluate(() => { document.getElementById('audio').currentTime = 30 })
   await playedPast(31)
   await shot('11-library')

@@ -5,6 +5,7 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @FocusState private var focused: Bool
     @State private var text = ""
+    @State private var submitted = 0
     @State private var trending: [Artist] = []
     @State private var genres: [Genre] = []
 
@@ -33,7 +34,7 @@ struct SearchView: View {
                 .focused($focused)
                 .submitLabel(.search)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .onSubmit { app.search.commit(text) }
+                .onSubmit { app.search.commit(text); submitted += 1 }
                 .foregroundStyle(Theme.textPrimary)
             if !text.isEmpty {
                 Button { text = ""; focused = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textSecondary) }
@@ -113,6 +114,9 @@ struct SearchView: View {
                 ForEach(SearchScope.allCases) { s in GlassChip(title: s == .tracks ? "Songs" : s.title, isSelected: search.scope == s) { search.scope = s } }
             }.padding(.horizontal, Spacing.page)
         }
+        if search.scope == nil || search.scope == .tracks {
+            YouTubeSection(query: text.trimmingCharacters(in: .whitespaces), submitted: submitted)
+        }
         switch search.state {
         case .idle: EmptyView()
         case .loading: ProgressView().frame(maxWidth: .infinity, minHeight: 120)
@@ -120,9 +124,6 @@ struct SearchView: View {
         case .loaded(let r):
             if r.isEmpty { EmptyStateView(symbol: "magnifyingglass", title: "No results", message: "Nothing matched “\(text)”. Try a different spelling.") }
             else { resultSections(r, scope: search.scope) }
-        }
-        if search.scope == nil || search.scope == .tracks {
-            YouTubeSection(query: text.trimmingCharacters(in: .whitespaces))
         }
     }
 

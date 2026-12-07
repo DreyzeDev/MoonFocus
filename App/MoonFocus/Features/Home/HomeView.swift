@@ -158,7 +158,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     Text("Start listening").font(AppFont.title).foregroundStyle(Theme.textPrimary)
-                    Text("Play full songs from independent artists on Audius, pick a genre, or import your own files. Well-known hits can be found through YouTube in Search.")
+                    Text("Play full songs from independent artists on Audius, pick a genre, or import your own files. For any other song, search its name to find it on YouTube.")
                         .font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
                     VStack(alignment: .leading, spacing: Spacing.m) {
                         if let tracks = model.charts.value?.tracks, !tracks.isEmpty {

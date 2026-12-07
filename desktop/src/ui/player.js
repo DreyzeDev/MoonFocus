@@ -1,8 +1,9 @@
-/** Playback: the audio element and the queue. The screens live in mini.js and now.js. */
+/** Playback: the queue, played by the audio element or YouTube's player. The screens live in mini.js and now.js. */
 import * as Queue from '../core/queue.js'
 import { addListened, addPlay } from '../core/library.js'
 import { toast } from './dom.js'
 import { update } from './store.js'
+import { loadVideo, onVideo, pauseVideo, playVideo, seekVideo, setVideoVolume, stopVideo, videoStatus } from './youtube-player.js'
 
 const audio = document.getElementById('audio')
 const listeners = new Set()
@@ -13,11 +14,18 @@ let lastTime = 0
 
 export const getQueue = () => queue
 export const nowPlaying = () => Queue.current(queue)
-export const position = () => audio.currentTime
-export const duration = () => (Number.isFinite(audio.duration) ? audio.duration : nowPlaying()?.duration || 0)
-export const isPaused = () => audio.paused
+const isVideo = () => nowPlaying()?.provider === 'youtube'
+export const position = () => (isVideo() ? videoStatus().time : audio.currentTime)
+export const duration = () => {
+  const measured = isVideo() ? videoStatus().duration : audio.duration
+  return Number.isFinite(measured) && measured > 0 ? measured : nowPlaying()?.duration || 0
+}
+export const isPaused = () => (isVideo() ? videoStatus().paused : audio.paused)
 export const volume = () => audio.volume
-export const setVolume = (value) => { audio.volume = value }
+export const setVolume = (value) => {
+  audio.volume = value
+  setVideoVolume(value)
+}
 /** Events: 'track', 'queue', 'state' and 'time'. */
 export const onPlayer = (listener) => listeners.add(listener)
 const publish = (what) => listeners.forEach((listener) => listener(what))
@@ -37,8 +45,16 @@ function start() {
   if (!track) return
   flushListened()
   lastTime = 0
-  audio.src = track.stream
-  resume()
+  if (isVideo()) {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+    loadVideo(track.id, audio.volume)
+  } else {
+    stopVideo()
+    audio.src = track.stream
+    resume()
+  }
   update((state) => addPlay(state, track))
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -62,6 +78,7 @@ export function shufflePlay(tracks) {
 
 export function toggle() {
   if (!nowPlaying()) return
+  if (isVideo()) return isPaused() ? playVideo() : pauseVideo()
   if (audio.paused) resume()
   else audio.pause()
 }
@@ -74,15 +91,15 @@ export function skip({ auto = false } = {}) {
 }
 
 export function back() {
-  if (audio.currentTime > 3 || queue.index <= 0) {
-    audio.currentTime = 0
-    return
-  }
+  if (position() > 3 || queue.index <= 0) return seek(0)
   queue = Queue.previous(queue)
   start()
 }
 
-export const seek = (seconds) => { audio.currentTime = seconds }
+export const seek = (seconds) => {
+  if (isVideo()) seekVideo(seconds)
+  else audio.currentTime = seconds
+}
 
 function setQueue(next) {
   queue = next
@@ -111,8 +128,8 @@ export function jumpTo(index) {
 }
 
 function onTime() {
-  const step = audio.currentTime - lastTime
-  lastTime = audio.currentTime
+  const step = position() - lastTime
+  lastTime = position()
   // Seeks jump further than a normal tick and are not listening.
   if (step > 0 && step < 2) heard += step
   publish('time')
@@ -125,11 +142,20 @@ export function initPlayer() {
   audio.addEventListener('pause', () => { flushListened(); publish('state') })
   audio.addEventListener('playing', () => { failures = 0 })
   audio.addEventListener('ended', () => skip({ auto: true }))
-  audio.addEventListener('error', () => {
+  const failed = () => {
     failures += 1
     toast("This song couldn't be played")
     // Skip past a broken upload, but don't run through the whole queue when offline.
     if (failures < 3) skip()
+  }
+  audio.addEventListener('error', failed)
+  onVideo((what) => {
+    if (what === 'time') return onTime()
+    if (what === 'ended') return skip({ auto: true })
+    if (what === 'error') return failed()
+    if (what === 'playing') failures = 0
+    else flushListened()
+    publish('state')
   })
   window.addEventListener('beforeunload', flushListened)
   navigator.mediaSession?.setActionHandler('previoustrack', back)

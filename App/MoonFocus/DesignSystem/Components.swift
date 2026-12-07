@@ -152,6 +152,7 @@ struct TrackRow: View {
     var list: [Track] = []
     var showArtwork = true
     var index: Int?
+    var identifier = "trackRow"
 
     private var isCurrent: Bool { app.playback.current?.id == track.id }
 
@@ -184,7 +185,7 @@ struct TrackRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(track.title), \(track.artistName)\(track.isPlayable ? "" : ", not available")")
             .accessibilityHint("Double tap to play")
-            .accessibilityIdentifier("trackRow")
+            .accessibilityIdentifier(identifier)
             TrackMenu(track: track)
         }
         .opacity(track.isPlayable ? 1 : 0.5)
