@@ -191,9 +191,9 @@ struct PlayerView: View {
                     barIcon("shuffle", active: pb.isShuffled)
                 }
                 .accessibilityLabel("Shuffle").accessibilityValue(pb.isShuffled ? "On" : "Off")
-                pageButton(.lyrics, "quote.bubble", "Lyrics")
+                pageButton(.lyrics, "quote.bubble", selected: "quote.bubble.fill", "Lyrics")
                 AirPlayButton().frame(width: 52, height: 44).accessibilityLabel("AirPlay")
-                pageButton(.queue, "list.bullet", "Queue")
+                pageButton(.queue, "list.bullet", selected: "list.bullet", "Queue")   // has no .fill variant
                 Button { Haptics.selection(); pb.cycleRepeat() } label: {
                     barIcon(pb.repeatMode == .one ? "repeat.1" : "repeat", active: pb.repeatMode != .off)
                 }
@@ -210,12 +210,12 @@ struct PlayerView: View {
             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
     }
 
-    private func pageButton(_ target: PlayerPage, _ symbol: String, _ label: String) -> some View {
+    private func pageButton(_ target: PlayerPage, _ symbol: String, selected: String, _ label: String) -> some View {
         Button {
             Haptics.selection()
             withAnimation(Motion.respecting(reduceMotion, Motion.spring)) { page = page == target ? .artwork : target }
         } label: {
-            barIcon(page == target ? "\(symbol).fill" : symbol, active: page == target)
+            barIcon(page == target ? selected : symbol, active: page == target)
         }
         .accessibilityLabel(label).accessibilityAddTraits(page == target ? .isSelected : [])
     }

@@ -110,10 +110,11 @@ final class AppModel {
         if ProcessInfo.processInfo.arguments.contains("-UITestTone") { Task { await seedUITestTone() } }
     }
 
-    /// UI tests only: imports a generated 30 s sine tone through the real "My Files" import path, so playback,
+    /// UI tests only: imports a generated sine tone through the real "My Files" import path, so playback,
     /// the mini player and the full player can be exercised without depending on network streaming.
+    /// Long enough that a slow CI simulator cannot reach the end of the track in the middle of a test.
     private func seedUITestTone() async {
-        let rate = 8000, seconds = 30, count = rate * seconds
+        let rate = 8000, seconds = 180, count = rate * seconds
         var pcm = Data(capacity: count * 2)
         for i in 0..<count {
             let v = Int16(8000 * sin(2 * Double.pi * 440 * Double(i) / Double(rate)))
