@@ -1,7 +1,7 @@
 import XCTest
 
 /// End-to-end checks on the iOS Simulator. Network-dependent steps use generous timeouts and talk to the
-/// real Deezer / LRCLIB APIs, so they verify the genuine integration (and fail if it is broken).
+/// real Deezer / Audius / LRCLIB APIs, so they verify the genuine integration (and fail if it is broken).
 final class MoonFocusUITests: XCTestCase {
     let app = XCUIApplication()
 
@@ -97,6 +97,80 @@ final class MoonFocusUITests: XCTestCase {
         try waitUntilPlaying(toggle)
         // Once something is playing, the first-launch hero gives way to the normal Home.
         XCTAssertTrue(app.staticTexts["Continue listening"].waitForExistence(timeout: 10))
+        shot("00-full-song-playing")
+        assertPlaysPastPreviewLength()
+    }
+
+    /// "Play" starts the full-length source, so the position must get past where a 30-second preview would end.
+    private func assertPlaysPastPreviewLength() {
+        let mini = app.otherElements["miniPlayer"]
+        let deadline = Date().addingTimeInterval(120)
+        var last = ""
+        while Date() < deadline {
+            last = String(describing: mini.value ?? "")
+            if let range = last.range(of: "time=[0-9]+/[0-9]+", options: .regularExpression) {
+                let numbers = last[range].dropFirst(5).split(separator: "/").compactMap { Int($0) }
+                if numbers.count == 2, numbers[0] > 32, numbers[1] > 32 {
+                    print("full-length playback reached \(numbers[0])s of \(numbers[1])s")
+                    shot("00-full-song-past-30s")
+                    return
+                }
+            }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTFail("Playback did not get past 30 seconds: \(last)")
+    }
+
+    /// Whichever song section comes first: full-length results, or the others if that source is unreachable.
+    private var songsHeader: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == 'Full songs' OR label == 'Songs'")).firstMatch
+    }
+
+    /// Swipes up until the element can be tapped (search results are built lazily).
+    private func scrollTo(_ element: XCUIElement) {
+        var swipes = 0
+        while !(element.exists && element.isHittable), swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+        }
+    }
+
+    // MARK: Themes
+
+    func testLocalFileThemes() {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Tone'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "Imported tone did not appear on Home")
+        card.tap()
+        let mini = app.otherElements["miniPlayer"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 20), "Mini player did not appear")
+
+        tab("Profile")
+        app.buttons["profileSettings"].tap()
+        if !app.navigationBars["Settings"].waitForExistence(timeout: 6), app.buttons["profileSettings"].exists {
+            app.buttons["profileSettings"].tap()
+        }
+        for theme in ["moon", "ocean", "plum", "forest", "ember", "paper"] {
+            tab("Profile")
+            let swatch = app.buttons["theme-\(theme)"]
+            XCTAssertTrue(swatch.waitForExistence(timeout: 10), "No \(theme) theme in Settings")
+            swatch.tap()
+            XCTAssertTrue(swatch.isSelected, "\(theme) theme was not selected")
+            sleep(1)
+            shot("50-\(theme)-settings")
+            tab("Home")
+            sleep(3)
+            shot("51-\(theme)-home")
+        }
+        // The light theme is the one most likely to break contrast, so capture more of it.
+        tab("Explore"); sleep(6); shot("52-paper-explore")
+        tab("Search"); sleep(4); shot("53-paper-search")
+        tab("Library"); sleep(1); shot("54-paper-library")
+        mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Close player"].waitForExistence(timeout: 10), "Full player did not open")
+        sleep(2); shot("55-paper-player")
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        sleep(1); shot("56-paper-after-player")
     }
 
     // MARK: Performance (simulator numbers; informational, never fails the run)
@@ -136,7 +210,7 @@ final class MoonFocusUITests: XCTestCase {
 
     func testPlaybackAndPlayerScreens() throws {
         let row = app.buttons.matching(identifier: "trackRow").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 40), "No chart tracks loaded from Deezer")
+        XCTAssertTrue(row.waitForExistence(timeout: 40), "No tracks loaded on Home")
         row.tap()
 
         let mini = app.otherElements["miniPlayer"]
@@ -210,11 +284,13 @@ final class MoonFocusUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("daft punk")
-        XCTAssertTrue(app.staticTexts["Songs"].waitForExistence(timeout: 30), "No search results")
+        XCTAssertTrue(songsHeader.waitForExistence(timeout: 30), "No search results")
         sleep(2)
         shot("20-search-results")
 
+        app.keyboards.buttons["Search"].firstMatch.tap()
         let artist = app.buttons["Daft Punk"].firstMatch
+        scrollTo(artist)
         XCTAssertTrue(artist.waitForExistence(timeout: 10), "Artist result missing")
         artist.tap()
         XCTAssertTrue(app.staticTexts["Popular"].waitForExistence(timeout: 30), "Artist page did not load")
@@ -269,9 +345,10 @@ final class MoonFocusUITests: XCTestCase {
         let field = app.textFields["Songs, artists, albums, playlists"]
         if field.waitForExistence(timeout: 5) {
             field.tap(); field.typeText("daft punk")
-            _ = app.staticTexts["Songs"].waitForExistence(timeout: 30); sleep(2); shot("t07-search-results")
+            _ = songsHeader.waitForExistence(timeout: 30); sleep(2); shot("t07-search-results")
             app.keyboards.buttons["Search"].firstMatch.tap()
             let artist = app.buttons["Daft Punk"].firstMatch
+            scrollTo(artist)
             if artist.waitForExistence(timeout: 5) {
                 artist.tap(); _ = app.staticTexts["Popular"].waitForExistence(timeout: 30); sleep(3); shot("t08-artist")
                 app.swipeUp(); sleep(1); shot("t09-artist-scrolled")

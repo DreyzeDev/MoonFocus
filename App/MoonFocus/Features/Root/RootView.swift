@@ -69,11 +69,11 @@ struct RootView: View {
     @ViewBuilder
     private func tabContent(_ tab: AppTab) -> some View {
         switch tab {
-        case .home: NavigationStack { HomeView() .appDestinations() }
-        case .explore: NavigationStack { ExploreView().appDestinations() }
-        case .search: NavigationStack { SearchView().appDestinations() }
-        case .library: NavigationStack { LibraryView().appDestinations() }
-        case .profile: NavigationStack { ProfileView().appDestinations() }
+        case .home: NavigationStack { HomeView().themedScreen().appDestinations() }
+        case .explore: NavigationStack { ExploreView().themedScreen().appDestinations() }
+        case .search: NavigationStack { SearchView().themedScreen().appDestinations() }
+        case .library: NavigationStack { LibraryView().themedScreen().appDestinations() }
+        case .profile: NavigationStack { ProfileView().themedScreen().appDestinations() }
         }
     }
 }
@@ -162,7 +162,7 @@ struct MiniPlayer: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Now playing: \(track.title) by \(track.artistName)")
             .accessibilityAction(named: "Open player", onTap)
-            .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none") av=[\(app.audioDebug)]" : "")
+            .accessibilityValue(Self.isUITesting ? "state=\(pb.state) buffering=\(pb.isBuffering) error=\(pb.lastError ?? "none") time=\(Int(pb.currentTime))/\(Int(pb.duration)); av=[\(app.audioDebug)]" : "")
             .accessibilityIdentifier("miniPlayer")
         }
     }

@@ -124,13 +124,9 @@ struct SearchView: View {
     }
 
     @ViewBuilder private func resultSections(_ r: SearchResults, scope: SearchScope?) -> some View {
-        if (scope == nil || scope == .tracks) && !r.tracks.isEmpty {
-            VStack(alignment: .leading, spacing: Spacing.m) {
-                SectionHeader(title: "Songs")
-                VStack(spacing: Spacing.s) {
-                    ForEach(r.tracks.prefix(scope == nil ? 5 : 50)) { t in TrackRow(track: t, list: r.tracks) }
-                }.padding(.horizontal, Spacing.page)
-            }
+        if scope == nil || scope == .tracks {
+            songSection("Full songs", r.tracks.filter { $0.provider == .audius }, limit: scope == nil ? 4 : 30)
+            songSection("Songs", r.tracks.filter { $0.provider != .audius }, limit: scope == nil ? 4 : 50)
         }
         if (scope == nil || scope == .artists) && !r.artists.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.m) {
@@ -176,6 +172,17 @@ struct SearchView: View {
             }
         }
         Text("Podcasts aren't available from the connected music sources.").font(AppFont.caption).foregroundStyle(Theme.textTertiary).padding(.horizontal, Spacing.page)
+    }
+
+    @ViewBuilder private func songSection(_ title: String, _ tracks: [Track], limit: Int) -> some View {
+        if !tracks.isEmpty {
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                SectionHeader(title: title)
+                VStack(spacing: Spacing.s) {
+                    ForEach(tracks.prefix(limit)) { t in TrackRow(track: t, list: tracks) }
+                }.padding(.horizontal, Spacing.page)
+            }
+        }
     }
 
     private func loadBrowse() async {

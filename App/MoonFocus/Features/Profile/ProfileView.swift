@@ -18,7 +18,7 @@ struct ProfileView: View {
                         ZStack(alignment: .bottomTrailing) {
                             ArtworkView(url: avatarURL, pixelSize: 200, isCircle: true)
                                 .frame(width: 112, height: 112)
-                            Image(systemName: "camera.fill").font(.caption).foregroundStyle(.black).padding(7).background(Circle().fill(Color.accentColor))
+                            Image(systemName: "camera.fill").font(.caption).foregroundStyle(Theme.onAccent).padding(7).background(Circle().fill(Color.accentColor))
                         }
                     }.accessibilityLabel("Change profile picture")
                     Button { name = app.settings.username; showName = true } label: {

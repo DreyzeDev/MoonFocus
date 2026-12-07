@@ -2,17 +2,80 @@ import SwiftUI
 import MoonCore
 
 /// MoonFocus design tokens. Every screen pulls colours, type, spacing and motion from here.
+/// Surfaces follow the selected `AppTheme`; reading them in a view body re-renders it when the theme changes.
 enum Theme {
-    // Surfaces: near-black base with graphite layers.
-    static let background = Color(red: 0.016, green: 0.016, blue: 0.024)
-    static let surface = Color(white: 0.085)
-    static let surfaceRaised = Color(white: 0.125)
-    static let separator = Color.white.opacity(0.08)
+    private static var current: AppTheme { ThemeStore.shared.current }
 
-    // Text. Secondary/tertiary keep >= 4.5:1 contrast on `background`.
-    static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.64)
-    static let textTertiary = Color.white.opacity(0.48)
+    static var background: Color { current.surfaceColor(\.background) }
+    static var surface: Color { current.surfaceColor(\.surface) }
+    static var surfaceRaised: Color { current.surfaceColor(\.raised) }
+
+    // Text follows the colour scheme, so the always-dark player stays white even in the light theme.
+    static let separator = adaptive(dark: .white.withAlphaComponent(0.08), light: .black.withAlphaComponent(0.10))
+    static let textPrimary = adaptive(dark: .white, light: UIColor(hex: 0x16161C))
+    static let textSecondary = adaptive(dark: .white.withAlphaComponent(0.64), light: .black.withAlphaComponent(0.64))
+    static let textTertiary = adaptive(dark: .white.withAlphaComponent(0.48), light: .black.withAlphaComponent(0.55))
+    /// Text and symbols drawn on top of the accent colour.
+    static let onAccent = adaptive(dark: .black, light: .white)
+    /// Shade under the pre-iOS 26 material, so floating controls stay legible.
+    static let glassShade = adaptive(dark: .black.withAlphaComponent(0.22), light: .white.withAlphaComponent(0.35))
+
+    static func adaptive(dark: UIColor, light: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
+    }
+}
+
+enum AppTheme: String, CaseIterable, Identifiable, Codable {
+    case moon, ocean, plum, forest, ember, paper
+
+    struct Surfaces { let background, surface, raised, glow: UInt32 }
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .moon: return "Moon"
+        case .ocean: return "Ocean"
+        case .plum: return "Plum"
+        case .forest: return "Forest"
+        case .ember: return "Ember"
+        case .paper: return "Paper"
+        }
+    }
+    var isLight: Bool { self == .paper }
+    var colorScheme: ColorScheme { isLight ? .light : .dark }
+
+    var surfaces: Surfaces {
+        switch self {
+        case .moon: return Surfaces(background: 0x040406, surface: 0x161616, raised: 0x202020, glow: 0x383838)
+        case .ocean: return Surfaces(background: 0x04101F, surface: 0x0C1D33, raised: 0x142A47, glow: 0x1F6FB2)
+        case .plum: return Surfaces(background: 0x12071C, surface: 0x211033, raised: 0x301A48, glow: 0x7B3FBF)
+        case .forest: return Surfaces(background: 0x04130D, surface: 0x0D2318, raised: 0x153324, glow: 0x1F8A5B)
+        case .ember: return Surfaces(background: 0x170906, surface: 0x2A140E, raised: 0x3B1E15, glow: 0xC2502A)
+        case .paper: return Surfaces(background: 0xF6F4EF, surface: 0xFFFFFF, raised: 0xEAE6DD, glow: 0x6F86D6)
+        }
+    }
+
+    var glow: Color { Color(uiColor: UIColor(hex: surfaces.glow)) }
+
+    /// A light theme still resolves to the Moon surfaces inside the always-dark player.
+    func surfaceColor(_ key: KeyPath<Surfaces, UInt32>) -> Color {
+        let own = UIColor(hex: surfaces[keyPath: key])
+        guard isLight else { return Color(uiColor: own) }
+        return Theme.adaptive(dark: UIColor(hex: AppTheme.moon.surfaces[keyPath: key]), light: own)
+    }
+}
+
+@Observable
+final class ThemeStore {
+    static let shared = ThemeStore()
+    var current: AppTheme = .moon
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
 }
 
 enum Spacing {
@@ -58,12 +121,13 @@ enum AccentTheme: String, CaseIterable, Identifiable, Codable {
     case moon, ember, mint, rose
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
+    /// Pastel on dark themes, a deeper shade of the same hue on the light one so it stays readable.
     var color: Color {
         switch self {
-        case .moon: return Color(red: 0.62, green: 0.71, blue: 1.0)
-        case .ember: return Color(red: 1.0, green: 0.52, blue: 0.36)
-        case .mint: return Color(red: 0.36, green: 0.9, blue: 0.78)
-        case .rose: return Color(red: 1.0, green: 0.42, blue: 0.6)
+        case .moon: return Theme.adaptive(dark: UIColor(hex: 0x9EB5FF), light: UIColor(hex: 0x3550C8))
+        case .ember: return Theme.adaptive(dark: UIColor(hex: 0xFF855C), light: UIColor(hex: 0xB5431A))
+        case .mint: return Theme.adaptive(dark: UIColor(hex: 0x5CE6C7), light: UIColor(hex: 0x0A7A63))
+        case .rose: return Theme.adaptive(dark: UIColor(hex: 0xFF6B99), light: UIColor(hex: 0xB8245A))
         }
     }
 }

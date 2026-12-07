@@ -8,6 +8,8 @@ struct StoredSettings: Codable {
     var username = "Listener"
     var avatarFilename: String?
     var recordsHistory = true
+    /// Optional so settings saved by earlier builds still decode.
+    var theme: AppTheme?
 }
 
 @MainActor @Observable
@@ -19,6 +21,12 @@ final class AppSettings {
         self.store = store
         values = store.load(StoredSettings.self, key: "settings") ?? StoredSettings()
         Haptics.enabled = values.hapticsEnabled
+        ThemeStore.shared.current = values.theme ?? .moon
+    }
+
+    var theme: AppTheme {
+        get { values.theme ?? .moon }
+        set { values.theme = newValue; ThemeStore.shared.current = newValue; save() }
     }
 
     var accent: AccentTheme {
@@ -90,7 +98,8 @@ final class AppModel {
         store = JSONFileStore(directory: support.appendingPathComponent("Data", isDirectory: true))
         settings = AppSettings(store: store)
         local = LocalFilesProvider(store: store)
-        registry = ProviderRegistry([local, DeezerProvider()])
+        // Deezer stays ahead of Audius: it is the default catalogue for charts and genres.
+        registry = ProviderRegistry([local, DeezerProvider(), AudiusProvider()])
         library = LibraryStore(store: store, persistence: .debounced(milliseconds: 400))
         library.recordsHistory = settings.recordsHistory
         playback = PlaybackController(backend: backend, resolver: registry)

@@ -26,7 +26,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
             .background {
                 ZStack {
                     shape.fill(.thinMaterial)
-                    shape.fill(Color.black.opacity(0.22))
+                    shape.fill(Theme.glassShade)
                     if let tint { shape.fill(tint.opacity(0.14)) }
                     shape.fill(LinearGradient(colors: [.white.opacity(0.10), .white.opacity(0.0)], startPoint: .top, endPoint: .bottom))
                 }
@@ -123,7 +123,7 @@ struct GlassChip: View {
                 if let systemImage { Image(systemName: systemImage).font(.caption.weight(.semibold)) }
                 Text(title).font(AppFont.subhead.weight(.medium))
             }
-            .foregroundStyle(isSelected ? Color.black : Theme.textPrimary)
+            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background { if isSelected { Capsule().fill(Color.accentColor) } }
             .glass(in: Capsule(), tint: nil, interactive: !isSelected)
@@ -139,7 +139,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(AppFont.headline)
             .lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(filled ? Color.black : Theme.textPrimary)
+            .foregroundStyle(filled ? Theme.onAccent : Theme.textPrimary)
             .padding(.horizontal, 18).padding(.vertical, 12)
             .background { if filled { Capsule().fill(Color.accentColor) } else { Capsule().fill(Theme.surfaceRaised) } }
             .scaleEffect(configuration.isPressed ? 0.96 : 1)

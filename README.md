@@ -32,9 +32,9 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 
 | Layer | Where | Notes |
 |---|---|---|
-| Core logic (no UI) | `Packages/MoonCore` | Models, `MusicProvider` protocol + registry, Deezer provider, `PlayQueue`, `PlaybackController`, `LibraryStore`, `SearchModel`, lyrics (LRC parser + LRCLIB client), recommendations, stats, JSON persistence. Fully unit-tested. |
+| Core logic (no UI) | `Packages/MoonCore` | Models, `MusicProvider` protocol + registry, Deezer and Audius providers, `PlayQueue`, `PlaybackController`, `LibraryStore`, `SearchModel`, lyrics (LRC parser + LRCLIB client), recommendations, stats, JSON persistence. Fully unit-tested. |
 | Audio | `App/…/Audio` | `AVPlayerBackend` (AVPlayer streaming), `SystemAudio` (audio session, interruptions, route changes, Now Playing, remote commands). |
-| Providers | `MoonCore/DeezerProvider`, `App/…/Providers/LocalFilesProvider` | Each declares `capabilities` and `limitationsSummary`; unsupported calls throw instead of faking data. |
+| Providers | `MoonCore/DeezerProvider`, `MoonCore/AudiusProvider`, `App/…/Providers/LocalFilesProvider` | Each declares `capabilities` and `limitationsSummary`; unsupported calls throw instead of faking data. |
 | Design system | `App/…/DesignSystem` | Tokens, glass modifier, buttons, image pipeline (downsampling + caching), artwork palette. |
 | Features | `App/…/Features` | Root/tab bar/mini player, Home, Explore, Search, Library, Detail pages, Player (queue, lyrics), Profile, Settings. |
 
@@ -42,6 +42,8 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 
 - **Playback**: AVPlayer streaming, queue (shuffle/repeat/play next/reorder/remove), interruption + headphone-unplug handling, Lock Screen / Control Center metadata and remote commands, background audio mode, playback restoration (paused at saved position). Expired signed stream URLs are re-resolved before playback.
 - **Deezer** (public API, no login): search (tracks/artists/albums/playlists), charts, genres, new releases, album/artist/playlist pages, related artists.
+- **Audius** (public API, no login): full-length streaming of songs that artists uploaded to Audius (mostly independent music, not major-label catalogues), search, trending, artist, album and playlist pages.
+- **Themes**: Moon, Ocean, Plum, Forest, Ember (dark) and Paper (light), plus four accent colours, in Settings.
 - **My Files**: import audio you own; plays in full and offline.
 - **Library**: likes, saved albums, followed artists, playlists (create/rename/describe/reorder/remove/custom cover), history, stats, sort/filter. Persisted to JSON on device.
 - **Search**: debounced, cancellable, history/suggestions.

@@ -16,16 +16,28 @@ enum Route: Hashable {
 extension View {
     func appDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
-            switch route {
-            case .album(let a): AlbumView(album: a)
-            case .artist(let a): ArtistView(artist: a)
-            case .playlist(let p): ProviderPlaylistView(playlist: p)
-            case .userPlaylist(let id): UserPlaylistView(playlistID: id)
-            case .genre(let g): GenreView(genre: g)
-            case .mix(let m): MixView(mix: m)
-            case .settings: SettingsView()
+            Group {
+                switch route {
+                case .album(let a): AlbumView(album: a)
+                case .artist(let a): ArtistView(artist: a)
+                case .playlist(let p): ProviderPlaylistView(playlist: p)
+                case .userPlaylist(let id): UserPlaylistView(playlistID: id)
+                case .genre(let g): GenreView(genre: g)
+                case .mix(let m): MixView(mix: m)
+                case .settings: SettingsView()
+                }
             }
+            .themedScreen()
         }
+    }
+
+    /// Paints the theme background; navigation stacks would otherwise show the plain system one.
+    func themedScreen() -> some View { modifier(ThemedScreen()) }
+}
+
+private struct ThemedScreen: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(Theme.background.ignoresSafeArea())
     }
 }
 

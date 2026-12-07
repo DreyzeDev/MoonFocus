@@ -43,9 +43,11 @@ final class ExploreModel {
 
     /// "Rising artists": related artists of what you follow/play (or what's charting), smallest audiences first.
     private func loadRising(app: AppModel, provider p: MusicProvider) async {
-        var seedIDs = app.library.followedArtists.prefix(3).map(\.remoteID)
+        // Artist ids only mean something to the source that issued them.
+        var seedIDs = Array(app.library.followedArtists.filter { $0.provider == p.id }.prefix(3).map(\.remoteID))
         if seedIDs.isEmpty {
-            seedIDs = RecommendationService.seedArtists(liked: app.library.likedTracks, history: app.library.history, limit: 3).map(\.artistID)
+            seedIDs = Array(RecommendationService.seedArtists(liked: app.library.likedTracks, history: app.library.history, limit: 10)
+                .filter { $0.provider == p.id }.prefix(3).map(\.artistID))
         }
         if seedIDs.isEmpty, let charts = try? await p.charts(genreID: nil) { seedIDs = charts.artists.prefix(4).map(\.remoteID) }
         var found: [String: Artist] = [:]
@@ -77,7 +79,7 @@ struct ExploreView: View {
                 trackShelf("Remixes", state: model.remixes)
                 trackShelf("DJ mixes", state: model.djMixes)
                 risingSection
-                Text("Track comments, user uploads and independent-artist tagging aren't offered by the connected music sources, so they aren't shown here.")
+                Text("Track comments aren't offered by the connected music sources, so they aren't shown here.")
                     .font(AppFont.caption).foregroundStyle(Theme.textTertiary).padding(.horizontal, Spacing.page)
             }
             .padding(.vertical, Spacing.l)

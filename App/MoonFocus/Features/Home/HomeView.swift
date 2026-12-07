@@ -6,6 +6,8 @@ final class HomeModel {
     var charts: LoadState<Charts> = .idle
     var releases: LoadState<[Album]> = .idle
     var mixes: [Mix] = []
+    /// Trending full-length uploads; empty if that source is unreachable.
+    var fullSongs: [Track] = []
     /// Genre entry points for the first-launch screen (real provider genres; empty if unavailable).
     var genres: [Genre] = []
     private var loadedSeedSignature = ""
@@ -19,7 +21,9 @@ final class HomeModel {
         async let c = Self.fetch { try await provider.charts(genreID: nil) }
         async let r = Self.fetch { try await provider.newReleases() }
         async let g = Self.fetch { try await (app.provider(with: .genres) ?? provider).genres() }
-        let (cr, rr, gr) = await (c, r, g)
+        async let f = Self.fetch { try await app.registry.provider(.audius)?.charts(genreID: nil).tracks ?? [] }
+        let (cr, rr, gr, fr) = await (c, r, g, f)
+        fullSongs = fr.mapSuccess { $0 } ?? fullSongs
         genres = gr.mapSuccess { Array($0.prefix(14)) } ?? genres
         charts = cr.mapSuccess { LoadState<Charts>.loaded($0) } ?? .failed(Self.message(cr))
         releases = rr.mapSuccess { LoadState<[Album]>.loaded($0) } ?? .failed(Self.message(rr))
@@ -60,6 +64,7 @@ struct HomeView: View {
                 localFiles
                 recentlyPlayed
                 mixes
+                fullSongsSection
                 chartSections
             }
             .padding(.vertical, Spacing.l)
@@ -158,10 +163,11 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     Text("Start listening").font(AppFont.title).foregroundStyle(Theme.textPrimary)
-                    Text("Play what's charting right now, or pick a genre. Songs from the catalogue play as 30-second previews; files you import play in full.")
+                    Text("Play full songs from independent artists on Audius, or pick a genre. Chart hits from Deezer play as 30-second previews; files you import play in full.")
                         .font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
                     VStack(alignment: .leading, spacing: Spacing.m) {
-                        if let tracks = model.charts.value?.tracks, !tracks.isEmpty {
+                        // Full-length songs first; chart previews only if that source is unreachable.
+                        if let tracks = model.fullSongs.isEmpty ? model.charts.value?.tracks : model.fullSongs, !tracks.isEmpty {
                             HStack(spacing: Spacing.m) {
                                 Button { app.play(Array(tracks.prefix(25))) } label: {
                                     Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
@@ -223,11 +229,21 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder private var fullSongsSection: some View {
+        if !model.fullSongs.isEmpty {
+            trackColumns("Full songs", subtitle: "Complete tracks, trending on Audius", model.fullSongs)
+        }
+    }
+
     private func trending(_ tracks: [Track]) -> some View {
+        trackColumns("Trending now", subtitle: "Deezer charts · 30-second previews", tracks)
+    }
+
+    private func trackColumns(_ title: String, subtitle: String, _ tracks: [Track]) -> some View {
         let top = Array(tracks.prefix(15))
         let columns = stride(from: 0, to: top.count, by: 3).map { Array(top[$0..<min($0 + 3, top.count)]) }
         return VStack(alignment: .leading, spacing: Spacing.m) {
-            SectionHeader(title: "Trending now")
+            SectionHeader(title: title, subtitle: subtitle)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Spacing.l) {
                     ForEach(Array(columns.enumerated()), id: \.offset) { ci, group in
@@ -332,7 +348,11 @@ struct HomeView: View {
 struct HomeBackdrop: View {
     @Environment(AppModel.self) private var app
     var body: some View {
-        LinearGradient(colors: [app.palette.primary.opacity(0.45), app.palette.secondary.opacity(0.15), .clear], startPoint: .top, endPoint: .bottom)
+        // With no artwork colours to borrow, the glow comes from the theme.
+        let theme = app.settings.theme
+        let idle = app.palette == .neutral
+        LinearGradient(colors: [(idle ? theme.glow : app.palette.primary).opacity(theme.isLight ? 0.22 : 0.45),
+                                (idle ? theme.glow : app.palette.secondary).opacity(0.15), .clear], startPoint: .top, endPoint: .bottom)
             .frame(height: 360).ignoresSafeArea().allowsHitTesting(false)
             .animation(.easeInOut(duration: 0.8), value: app.palette)
             .accessibilityHidden(true)

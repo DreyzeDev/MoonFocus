@@ -16,6 +16,7 @@ public struct ProviderID: Hashable, Codable, Sendable, ExpressibleByStringLitera
 
     public static let deezer: ProviderID = "deezer"
     public static let local: ProviderID = "local"
+    public static let audius: ProviderID = "audius"
 }
 
 /// What the user is actually allowed to hear for a track.

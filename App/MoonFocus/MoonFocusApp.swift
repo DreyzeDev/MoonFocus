@@ -10,7 +10,8 @@ struct MoonFocusApp: App {
             RootView()
                 .environment(model)
                 .tint(model.settings.accent.color)
-                .preferredColorScheme(.dark)
+                // The full-screen player is artwork on a dark backdrop in every theme.
+                .preferredColorScheme(model.isPlayerPresented ? .dark : model.settings.theme.colorScheme)
                 .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
         }
     }
