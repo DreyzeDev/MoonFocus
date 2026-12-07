@@ -448,9 +448,11 @@ final class MoonFocusUITests: XCTestCase {
 
         app.buttons["Library"].firstMatch.tap(); sleep(2); shot("t15-library")
         for chip in ["Liked", "Albums", "Artists", "History", "My Files"] {
-            let b = app.buttons[chip].firstMatch
-            // Chips past the right edge have no tap point, and asking about it fails the test.
-            if b.exists && app.windows.firstMatch.frame.contains(b.frame) { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
+            // Hidden tabs keep chips with the same names, and a chip past the edge has no tap point.
+            let window = app.windows.firstMatch.frame
+            let visible = app.buttons.matching(identifier: chip).allElementsBoundByIndex
+                .first { window.contains($0.frame) && $0.isHittable }
+            if let b = visible { b.tap(); sleep(1); shot("t16-library-\(chip.lowercased().replacingOccurrences(of: " ", with: ""))") }
         }
         app.buttons["Profile"].firstMatch.tap(); sleep(2); shot("t17-profile")
         app.swipeUp(); sleep(1); shot("t18-profile-scrolled")
