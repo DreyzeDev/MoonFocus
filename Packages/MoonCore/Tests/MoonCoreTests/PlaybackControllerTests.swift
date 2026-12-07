@@ -187,6 +187,68 @@ final class PlaybackControllerTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertEqual(controller.state, .playing)
     }
+
+    func testDoubleTapOnPlayWhileLoadingDoesNotCancelPlayback() async {
+        controller.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        controller.togglePlayPause(); controller.togglePlayPause()
+        backend.emit(.ready(duration: 30))
+        XCTAssertEqual(controller.state, .playing)
+        XCTAssertTrue(backend.isPlaying)
+    }
+
+    func testPlayTappedWhileLoadingAfterPauseResumesIntent() async {
+        controller.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        controller.pause()
+        controller.togglePlayPause()
+        XCTAssertTrue(backend.isPlaying)
+        backend.emit(.ready(duration: 30))
+        XCTAssertEqual(controller.state, .playing)
+    }
+
+    func testTimeoutAlsoCoversALoadStartedPaused() async {
+        controller.loadTimeout = 0.2
+        controller.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        controller.pause()
+        _ = await waitUntil { if case .failed = self.controller.state { return true }; return false }
+        guard case .failed = controller.state else { return XCTFail("still \(controller.state)") }
+    }
+
+    func testLateReadyAfterTimeoutIsKeptAndPlayDoesNotReload() async {
+        controller.loadTimeout = 0.2
+        controller.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { !self.backend.loaded.isEmpty }
+        _ = await waitUntil { if case .failed = self.controller.state { return true }; return false }
+        backend.emit(.ready(duration: 30))
+        XCTAssertEqual(controller.state, .paused)
+        controller.togglePlayPause()
+        XCTAssertEqual(controller.state, .playing)
+        XCTAssertEqual(backend.loaded.count, 1)
+    }
+
+    func testNetworkLossDuringPlaybackOfLastTrackShowsRetryAndRetryReloads() async {
+        await start(1)
+        backend.emit(.failed("The Internet connection appears to be offline."))
+        guard case .failed = controller.state else { return XCTFail("expected failed, got \(controller.state)") }
+        controller.togglePlayPause()
+        XCTAssertEqual(controller.state, .loading)
+        _ = await waitUntil { self.backend.loaded.count == 2 }
+        backend.emit(.ready(duration: 30))
+        XCTAssertEqual(controller.state, .playing)
+    }
+
+    func testUnavailableSourceFailsCleanlyAndCanBeRetried() async {
+        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["deezer:1"]))
+        c.play(tracks: [makeTrack(1)])
+        _ = await waitUntil { if case .failed = c.state { return true }; return false }
+        guard case .failed = c.state else { return XCTFail("expected failed, got \(c.state)") }
+        XCTAssertTrue(backend.loaded.isEmpty)
+        c.togglePlayPause()
+        _ = await waitUntil { if case .failed = c.state { return true }; return false }
+        guard case .failed = c.state else { return XCTFail("retry should end failed again, got \(c.state)") }
+    }
 }
 
 @MainActor

@@ -104,13 +104,19 @@ public final class PlaybackController {
         case .paused: resume()
         case .idle: if current != nil { startCurrent(autoplay: true) }
         case .failed: if current != nil { startCurrent(autoplay: true) }
-        case .loading: wantsToPlay.toggle(); if !wantsToPlay { publishNowPlaying() }
+        case .loading:
+            // The spinner gives no hint of the current intent, so a second tap (double-tap on Play, or on
+            // Retry) must never silently cancel playback. Tapping while loading only ever asks to play.
+            resume()
         }
     }
 
     public func resume() {
         guard current != nil else { return }
-        if state == .loading { wantsToPlay = true; return }
+        if state == .loading {
+            if !wantsToPlay { wantsToPlay = true; if backendLoaded { backend.play() } }
+            return
+        }
         guard state == .paused else { if state == .idle || isFailed { startCurrent(autoplay: true) }; return }
         guard backendLoaded else { startCurrent(autoplay: true); return }
         wantsToPlay = true
@@ -268,7 +274,7 @@ public final class PlaybackController {
         let seconds = loadTimeout
         watchdog = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-            guard !Task.isCancelled, let self, self.state == .loading, self.wantsToPlay, self.queue.current?.id == id else { return }
+            guard !Task.isCancelled, let self, self.state == .loading, self.queue.current?.id == id else { return }
             let message = "Playback timed out. Check your connection and tap play to retry."
             self.backend.pause()
             self.backendLoaded = false
@@ -308,6 +314,8 @@ public final class PlaybackController {
         switch event {
         case .ready(let d):
             watchdog?.cancel()
+            // A late "ready" after the timeout is still a usable item: keep it so Play resumes without reloading.
+            backendLoaded = true
             if d > 0 && (duration == 0 || (current?.rights == .preview)) { duration = d }
             state = wantsToPlay ? .playing : .paused
             if pendingSeek > 0 { backend.seek(to: pendingSeek); pendingSeek = 0 }
