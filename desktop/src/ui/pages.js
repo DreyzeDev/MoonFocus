@@ -1,97 +1,121 @@
-/** Each page takes ({ go, arg }) and returns the nodes to show. */
-import { GENRES } from '../core/audius.js'
-import { compact, greeting } from '../core/format.js'
-import { h } from './dom.js'
-import { audius, getLibrary } from './store.js'
-import { artistCards, collectionCards, empty, playButtons, section, trackRows } from './components.js'
+/** Search and the genre, artist and album pages. Each returns the nodes to show. */
+import * as Library from '../core/library.js'
+import { compact } from '../core/format.js'
+import { art, h, icon, iconButton, state } from './dom.js'
+import { audius, getLibrary, update } from './store.js'
+import { artistCards, collectionCards, playButtons, section, trackRows } from './components.js'
+import { genreTiles } from './home.js'
 import { videoSearch } from './video.js'
-
-const title = (text, sub) => [h('div', { class: 'head' }, h('h1', {}, text)), sub && h('p', { class: 'sub' }, sub)]
-
-export async function home({ go }) {
-  const charts = await audius.charts()
-  const recent = getLibrary().history.slice(0, 5)
-  return [
-    title(greeting(), 'Full-length songs from Audius'),
-    recent.length ? section('Recently played', trackRows(recent)) : null,
-    section('Trending artists', artistCards(charts.artists.slice(0, 10), go, true)),
-    charts.playlists.length ? section('Trending playlists', collectionCards(charts.playlists, go, true)) : null,
-    section('Trending songs', trackRows(charts.tracks)),
-  ]
-}
-
-export async function explore({ go }) {
-  return [
-    title('Explore', 'Pick a genre'),
-    h('div', { class: 'grid', style: 'margin-top:20px' }, GENRES.map((genre, i) =>
-      h('button', { class: 'tile', style: `--hue:${(i * 47 + 205) % 360}`, onclick: () => go('genre', genre) }, genre))),
-  ]
-}
 
 export async function genre({ arg }) {
   const { tracks } = await audius.charts(arg)
-  return [title(arg, 'Trending now'), playButtons(tracks), trackRows(tracks)]
+  return [h('h1', {}, arg), playButtons(tracks),
+    tracks.length ? trackRows(tracks, { numbered: true }) : state('music', 'Nothing trending here')]
+}
+
+/** Follow / Save buttons relabel themselves, so the page is not reloaded. */
+function toggleButton({ isOn, change, on, off }) {
+  const button = h('button', {})
+  const paint = () => {
+    const active = isOn(getLibrary())
+    button.className = `button${active ? '' : ' primary'}`
+    button.replaceChildren(icon(active ? 'check' : 'plus'), active ? on : off)
+  }
+  button.addEventListener('click', () => { update(change); paint() })
+  paint()
+  return button
 }
 
 export async function artist({ arg }) {
   const { artist: who, tracks } = await audius.artist(arg)
+  const picture = art(who.image)
+  picture.classList.add('round')
   return [
-    title(who.name, `${compact(who.followers)} followers on Audius`),
-    playButtons(tracks),
-    tracks.length ? trackRows(tracks) : empty('No playable songs here yet'),
+    h('div', { class: 'hero-page' },
+      picture, h('h1', {}, who.name), h('p', { class: 'sub' }, `${compact(who.followers)} fans`),
+      h('div', { class: 'buttons' },
+        toggleButton({ isOn: (s) => Library.isFollowing(s, who), change: (s) => Library.toggleFollow(s, who), on: 'Following', off: 'Follow' }),
+        h('div', {}, playButtons(tracks)))),
+    tracks.length ? section('Popular', trackRows(tracks, { numbered: true })) : state('music', 'No playable songs here yet'),
   ]
 }
 
 export async function collection({ arg }) {
   const { info, tracks } = await audius.collection(arg)
   return [
-    title(info.title, `${info.isAlbum ? 'Album' : 'Playlist'} by ${info.creator}`),
-    playButtons(tracks),
-    tracks.length ? trackRows(tracks) : empty('No playable songs here'),
+    h('div', { class: 'hero-page' },
+      art(info.artwork), h('h1', {}, info.title),
+      h('p', { class: 'sub' }, `${info.isAlbum ? 'Album' : 'Playlist'} by ${info.creator} · ${tracks.length} tracks`),
+      playButtons(tracks),
+      toggleButton({ isOn: (s) => Library.isSaved(s, info), change: (s) => Library.toggleSaved(s, info), on: 'Saved', off: 'Save' })),
+    tracks.length ? trackRows(tracks, { numbered: true }) : state('music', 'No playable songs here'),
   ]
 }
 
+const SCOPES = [['all', 'All'], ['tracks', 'Songs'], ['artists', 'Artists'], ['albums', 'Albums'], ['playlists', 'Playlists']]
 let lastQuery = ''
+let scope = 'all'
 
 function searchResults(found, query, go) {
+  const wanted = (name) => (scope === 'all' || scope === name) && found[name].length
   const nodes = [
-    found.tracks.length ? section('Songs', trackRows(found.tracks)) : null,
-    found.artists.length ? section('Artists', artistCards(found.artists.slice(0, 10), go, true)) : null,
-    found.albums.length ? section('Albums', collectionCards(found.albums, go)) : null,
-    found.playlists.length ? section('Playlists', collectionCards(found.playlists, go)) : null,
-  ].filter(Boolean).flat()
-  return nodes.length ? nodes : [empty(`Nothing on Audius for “${query}”`)]
+    wanted('tracks') ? section('Songs', trackRows(found.tracks.slice(0, scope === 'all' ? 5 : 50), { queue: found.tracks })) : null,
+    wanted('artists') ? section('Artists', artistCards(found.artists, go, scope === 'all')) : null,
+    wanted('albums') ? section('Albums', collectionCards(found.albums, go, scope === 'all')) : null,
+    wanted('playlists') ? section('Playlists', collectionCards(found.playlists, go, scope === 'all')) : null,
+  ].filter(Boolean)
+  return nodes.length ? nodes : [state('search', 'Nothing found', `Audius has nothing for “${query}”`)]
+}
+
+function idle(go) {
+  const artists = h('div', {})
+  audius.charts().then(({ artists: list }) => artists.replaceChildren(section('Trending artists', h('div', { class: 'chips' },
+    list.slice(0, 8).map((a) => h('button', { class: 'chip', onclick: () => go('artist', a.id) }, a.name))))))
+    .catch((error) => console.warn('Trending artists unavailable:', error.message))
+  const tiles = genreTiles(go)
+  tiles.querySelectorAll('.tile').forEach((tile) => { tile.classList.add('plain'); tile.querySelector('svg').remove() })
+  return [artists, section('Browse genres', tiles)]
 }
 
 export async function search({ go }) {
-  const results = h('div', {})
-  const youtube = h('div', {})
+  const results = h('div', { class: 'section' })
+  const chips = h('div', { class: 'chips' })
   let latest = 0
   let timer
+
+  const renderChips = () => chips.replaceChildren(...SCOPES.map(([id, label]) => h('button', {
+    class: 'chip', 'aria-pressed': String(scope === id), onclick: () => { scope = id; run() },
+  }, label)))
+
   const run = async () => {
     const request = ++latest
     const query = lastQuery.trim()
-    youtube.replaceChildren(...(query ? videoSearch(query) : []))
-    if (!query) return results.replaceChildren(empty('Search songs, artists, albums and playlists'))
-    results.replaceChildren(empty('Searching…'))
+    chips.hidden = !query
+    renderChips()
+    if (!query) return results.replaceChildren(...idle(go))
+    results.replaceChildren(state('search', 'Searching…'))
     try {
       const found = await audius.search(query)
-      if (request === latest) results.replaceChildren(...searchResults(found, query, go))
+      if (request === latest) results.replaceChildren(...searchResults(found, query, go), ...videoSearch(query))
     } catch (error) {
       console.error('Search failed:', error.message)
       if (request !== latest) return
-      results.replaceChildren(empty("Search didn't work. Check your connection.", h('button', { class: 'button', onclick: run }, 'Try again')))
+      results.replaceChildren(state('search', "Search didn't work", 'Check your connection.'),
+        h('button', { class: 'button', onclick: run }, 'Try again'))
     }
   }
+
+  const type = (value) => {
+    lastQuery = value
+    clearTimeout(timer)
+    timer = setTimeout(run, 350)
+  }
   const input = h('input', {
-    class: 'field', id: 'searchField', type: 'search', placeholder: 'Search', value: lastQuery, 'aria-label': 'Search',
-    oninput: (event) => {
-      lastQuery = event.target.value
-      clearTimeout(timer)
-      timer = setTimeout(run, 350)
-    },
+    id: 'searchField', placeholder: 'Songs, artists, albums, playlists', value: lastQuery, 'aria-label': 'Search',
+    oninput: (event) => type(event.target.value),
   })
+  const clear = iconButton('close', 'Clear search', () => { input.value = ''; type(''); input.focus() })
   run()
   setTimeout(() => input.focus())
-  return [title('Search'), input, results, youtube]
+  return [h('label', { class: 'search' }, icon('search'), input, clear), chips, results]
 }

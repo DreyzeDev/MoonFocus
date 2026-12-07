@@ -1,46 +1,61 @@
-/** The audio element, the queue and the bottom bar. */
+/** Playback: the audio element and the queue. The screens live in mini.js and now.js. */
 import * as Queue from '../core/queue.js'
-import { addHistory, isLiked, toggleLike } from '../core/library.js'
-import { time } from '../core/format.js'
-import { art, h, icon, iconButton, toast } from './dom.js'
-import { getLibrary, subscribe, update } from './store.js'
+import { addListened, addPlay } from '../core/library.js'
+import { toast } from './dom.js'
+import { update } from './store.js'
 
 const audio = document.getElementById('audio')
-const bar = document.getElementById('player')
 const listeners = new Set()
 let queue = Queue.emptyQueue()
 let failures = 0
-let parts = null
+let heard = 0
+let lastTime = 0
 
 export const getQueue = () => queue
 export const nowPlaying = () => Queue.current(queue)
 export const position = () => audio.currentTime
+export const duration = () => (Number.isFinite(audio.duration) ? audio.duration : nowPlaying()?.duration || 0)
+export const isPaused = () => audio.paused
+export const volume = () => audio.volume
+export const setVolume = (value) => { audio.volume = value }
+/** Events: 'track', 'queue', 'state' and 'time'. */
 export const onPlayer = (listener) => listeners.add(listener)
 const publish = (what) => listeners.forEach((listener) => listener(what))
 
 const resume = () => audio.play().catch((error) => console.warn('Playback did not start:', error.message))
 
+/** Adds the time actually heard to the profile totals, in whole seconds. */
+export function flushListened() {
+  const seconds = Math.floor(heard)
+  if (seconds < 1) return
+  heard -= seconds
+  update((state) => addListened(state, seconds))
+}
+
 function start() {
   const track = nowPlaying()
   if (!track) return
+  flushListened()
+  lastTime = 0
   audio.src = track.stream
   resume()
-  update((state) => addHistory(state, track))
+  update((state) => addPlay(state, track))
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title, artist: track.artist, artwork: track.artwork ? [{ src: track.artwork }] : [],
     })
   }
-  render()
   publish('track')
 }
 
 export function playFrom(tracks, index = 0) {
+  if (!tracks.length) return
   queue = Queue.createQueue(tracks, index, queue)
   start()
 }
 
 export function shufflePlay(tracks) {
+  if (!tracks.length) return
   queue = Queue.createQueue(tracks, Math.floor(Math.random() * tracks.length), { ...queue, shuffle: true })
   start()
 }
@@ -71,9 +86,12 @@ export const seek = (seconds) => { audio.currentTime = seconds }
 
 function setQueue(next) {
   queue = next
-  render()
   publish('queue')
 }
+
+export const toggleShuffle = () => setQueue(Queue.toggleShuffle(queue))
+export const cycleRepeat = () => setQueue(Queue.cycleRepeat(queue))
+export const removeFromQueue = (index) => setQueue(Queue.removeAt(queue, index))
 
 export function playNext(track) {
   if (!nowPlaying()) return playFrom([track])
@@ -87,88 +105,24 @@ export function addToQueue(track) {
   toast('Added to queue')
 }
 
-export const removeFromQueue = (index) => setQueue(Queue.removeAt(queue, index))
-
 export function jumpTo(index) {
   queue = Queue.jump(queue, index)
   start()
 }
 
-const fill = (input) => input.style.setProperty('--fill', `${(input.value / (input.max || 1)) * 100}%`)
-
-const range = (props) => h('input', { type: 'range', ...props })
-
-function volumeSlider() {
-  const slider = range({
-    class: 'volume', min: 0, max: 1, step: 0.01, 'aria-label': 'Volume',
-    oninput: (e) => { audio.volume = Number(e.target.value); fill(e.target) },
-    onchange: (e) => update((state) => ({ ...state, volume: Number(e.target.value) })),
-  })
-  slider.value = getLibrary().volume
-  audio.volume = getLibrary().volume
-  fill(slider)
-  return slider
-}
-
-function build({ onLyrics, onQueue }) {
-  parts = {
-    now: h('div', { class: 'now' }),
-    controls: h('div', { class: 'controls' }),
-    elapsed: h('span', { class: 'time' }, '0:00'),
-    total: h('span', { class: 'time' }, '0:00'),
-    seekBar: range({
-      min: 0, max: 1, step: 0.1, value: 0, 'aria-label': 'Position',
-      oninput: (e) => { seek(Number(e.target.value)); fill(e.target) },
-    }),
-  }
-  bar.replaceChildren(
-    parts.now,
-    h('div', { class: 'center' }, parts.controls, h('div', { class: 'seek' }, parts.elapsed, parts.seekBar, parts.total)),
-    h('div', { class: 'right' },
-      iconButton('lyrics', 'Lyrics', onLyrics),
-      iconButton('queue', 'Queue', onQueue),
-      icon('volume'), volumeSlider()),
-  )
-}
-
-function render() {
-  const track = nowPlaying()
-  bar.hidden = !track
-  if (!track) return
-  const liked = isLiked(getLibrary(), track)
-  parts.now.replaceChildren(
-    art(track.artwork),
-    h('div', {}, h('span', { class: 'name', id: 'nowTitle' }, track.title), h('span', { class: 'meta' }, track.artist)),
-    iconButton('heart', liked ? 'Remove like' : 'Like', () => update((s) => toggleLike(s, track)), { 'aria-pressed': String(liked) }),
-  )
-  const playLabel = audio.paused ? 'Play' : 'Pause'
-  const repeatLabel = { off: 'Repeat off', all: 'Repeat all', one: 'Repeat one' }[queue.repeat]
-  parts.controls.replaceChildren(
-    iconButton('shuffle', 'Shuffle', () => setQueue(Queue.toggleShuffle(queue)), { 'aria-pressed': String(queue.shuffle) }),
-    iconButton('prev', 'Previous', back),
-    h('button', { class: 'play', 'aria-label': playLabel, title: playLabel, onclick: toggle },
-      icon(audio.paused ? 'play' : 'pause', { solid: true })),
-    iconButton('next', 'Next', () => skip()),
-    iconButton('repeat', repeatLabel, () => setQueue(Queue.cycleRepeat(queue)), { 'aria-pressed': String(queue.repeat !== 'off') }),
-  )
-}
-
 function onTime() {
-  const total = Number.isFinite(audio.duration) ? audio.duration : nowPlaying()?.duration || 0
-  parts.seekBar.max = total || 1
-  parts.seekBar.value = audio.currentTime
-  fill(parts.seekBar)
-  parts.elapsed.textContent = time(audio.currentTime)
-  parts.total.textContent = time(total)
+  const step = audio.currentTime - lastTime
+  lastTime = audio.currentTime
+  // Seeks jump further than a normal tick and are not listening.
+  if (step > 0 && step < 2) heard += step
   publish('time')
 }
 
-export function initPlayer(handlers) {
-  build(handlers)
+export function initPlayer() {
   audio.addEventListener('timeupdate', onTime)
-  audio.addEventListener('durationchange', onTime)
-  audio.addEventListener('play', render)
-  audio.addEventListener('pause', render)
+  audio.addEventListener('durationchange', () => publish('time'))
+  audio.addEventListener('play', () => publish('state'))
+  audio.addEventListener('pause', () => { flushListened(); publish('state') })
   audio.addEventListener('playing', () => { failures = 0 })
   audio.addEventListener('ended', () => skip({ auto: true }))
   audio.addEventListener('error', () => {
@@ -177,7 +131,7 @@ export function initPlayer(handlers) {
     // Skip past a broken upload, but don't run through the whole queue when offline.
     if (failures < 3) skip()
   })
-  subscribe((what) => { if (what === 'library') render() })
+  window.addEventListener('beforeunload', flushListened)
   navigator.mediaSession?.setActionHandler('previoustrack', back)
   navigator.mediaSession?.setActionHandler('nexttrack', () => skip())
 }

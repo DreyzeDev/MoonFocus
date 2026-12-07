@@ -16,6 +16,15 @@ const PATHS = {
   explore: 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
   library: 'M5 4v16M10 4v16M14 5l5 15',
+  profile: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a3 3 0 100 6 3 3 0 000-6zM6.5 18.5c1.5-2.5 9.5-2.5 11 0',
+  person: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c0-6 16-6 16 0',
+  gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+  folder: 'M3 7V5h6l2 2h10v12H3z',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 13l4 4 10-10',
+  forward: 'M9 5l7 7-7 7',
+  down: 'M6 9l6 6 6-6',
+  quiet: 'M4 9h4l5-4v14l-5-4H4z',
   look: 'M12 3a9 9 0 100 18c2 0 1-3 3-3h3c2 0 3-1 3-3 0-7-4-12-9-12zM7.5 11h.01M11 7.5h.01M16 9h.01',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5h3v14H8zM14 5h3v14h-3z',
@@ -55,6 +64,9 @@ export function art(url) {
   img.addEventListener('error', () => img.replaceWith(placeholder()), { once: true })
   return img
 }
+
+/** A centred icon, headline and hint for loading and empty screens. */
+export const state = (name, title, hint) => h('div', { class: 'state' }, icon(name), h('strong', {}, title), hint && h('span', {}, hint))
 
 let toastTimer
 export function toast(message) {

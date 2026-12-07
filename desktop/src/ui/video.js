@@ -1,7 +1,7 @@
 /** YouTube search and YouTube's own embedded player. Music pauses while a video is open. */
 import { time } from '../core/format.js'
-import { art, closeDialog, h, openDialog } from './dom.js'
-import { empty } from './components.js'
+import { art, closeDialog, h, openDialog, state } from './dom.js'
+import { section } from './components.js'
 
 function openVideo(video) {
   document.getElementById('audio').pause()
@@ -18,8 +18,7 @@ function openVideo(video) {
 const row = (video) => h('div', { class: 'row' },
   art(`https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`),
   h('button', { class: 'text', onclick: () => openVideo(video) },
-    h('span', { class: 'name' }, video.title), h('span', { class: 'meta' }, video.channel)),
-  h('span', { class: 'time' }, time(video.durationSec)))
+    h('span', { class: 'name' }, video.title), h('span', { class: 'meta' }, `${video.channel} · ${time(video.durationSec)}`)))
 
 export function videoSearch(query) {
   const results = h('div', { class: 'rows' })
@@ -29,9 +28,9 @@ export function videoSearch(query) {
       button.disabled = true
       const answer = await window.moonfocus.searchYouTube(query)
       button.disabled = false
-      if (answer.error) results.replaceChildren(empty(answer.error))
-      else results.replaceChildren(...(answer.videos.length ? answer.videos.map(row) : [empty('No videos found')]))
+      if (answer.error) results.replaceChildren(state('music', answer.error))
+      else results.replaceChildren(...(answer.videos.length ? answer.videos.map(row) : [state('music', 'No videos found')]))
     },
   }, `Search YouTube for “${query}”`)
-  return [h('h2', {}, 'YouTube'), button, results]
+  return [section('YouTube', h('div', { class: 'section' }, h('div', { class: 'buttons' }, button), results))]
 }

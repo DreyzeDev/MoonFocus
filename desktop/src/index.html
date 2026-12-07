@@ -6,16 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MoonFocus</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="player.css">
 </head>
 <body>
   <div class="titlebar"></div>
-  <div id="shell">
-    <nav id="sidebar" aria-label="Main"></nav>
-    <main id="main"></main>
-    <aside id="queue" hidden aria-label="Queue"></aside>
+  <main id="main"></main>
+  <div id="dock">
+    <div id="mini" hidden></div>
+    <nav id="tabs" aria-label="Main"></nav>
   </div>
-  <footer id="player" hidden></footer>
-  <section id="lyrics" hidden></section>
+  <section id="now" hidden aria-label="Now playing" data-theme="moon"></section>
   <dialog id="dialog"></dialog>
   <div id="toast" role="status"></div>
   <audio id="audio" preload="auto"></audio>

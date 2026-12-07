@@ -1,67 +1,97 @@
-/** Navigation, keyboard shortcuts and start-up. */
-import { h, icon } from './dom.js'
-import { setFiles, subscribe } from './store.js'
-import { back as previousTrack, initPlayer, nowPlaying, onPlayer, skip, toggle } from './player.js'
-import { closeLyrics, followLyrics, lyricsOpen, renderQueue, showLyrics, toggleQueue } from './panels.js'
-import { artist, collection, explore, genre, home, search } from './pages.js'
+/** Navigation, the tab bar, keyboard shortcuts and start-up. */
+import { h, icon, state } from './dom.js'
+import { getLibrary, setFiles, subscribe } from './store.js'
+import { back as previousTrack, initPlayer, nowPlaying, onPlayer, setVolume, skip, toggle } from './player.js'
+import { renderMini } from './mini.js'
+import { isOpen, openPlayer, renderNow, renderPlayState, stepBack, tick } from './now.js'
+import { explore, home } from './home.js'
+import { artist, collection, genre, search } from './pages.js'
 import { library } from './library-page.js'
+import { profile, settings } from './profile.js'
 import { appearance, applyLook } from './appearance.js'
-import { empty } from './components.js'
 
-const PAGES = { home, explore, genre, artist, collection, search, library, appearance }
-const NAV = [['home', 'Home'], ['explore', 'Explore'], ['search', 'Search'], ['library', 'Library'], ['appearance', 'Appearance']]
+const PAGES = { home, explore, search, library, profile, genre, artist, collection, settings, appearance }
+const TABS = [['home', 'Home'], ['explore', 'Explore'], ['search', 'Search'], ['library', 'Library'], ['profile', 'Profile']]
+/** Finger-sized travel before the tab bar reacts, so small jitters do not toggle it. */
+const SCROLL_THRESHOLD = 24
 
 const main = document.getElementById('main')
-const sidebar = document.getElementById('sidebar')
+const dock = document.getElementById('dock')
+const tabs = document.getElementById('tabs')
 let route = { name: 'home', arg: null }
+let tab = 'home'
 let trail = []
 let renderId = 0
+let anchor = 0
 
-function renderSidebar() {
-  sidebar.replaceChildren(
-    h('div', { class: 'brand' }, h('img', { src: 'icon.png', alt: '' }), 'MoonFocus'),
-    ...NAV.map(([name, label]) => h('button', {
-      class: `nav${name === 'appearance' ? ' bottom' : ''}`,
-      'aria-current': route.name === name ? 'page' : false,
-      onclick: () => go(name),
-    }, icon(name === 'appearance' ? 'look' : name), label)))
+function renderTabs() {
+  tabs.replaceChildren(...TABS.map(([name, label]) => h('button', {
+    class: 'tab',
+    'aria-current': tab === name ? 'page' : false,
+    onclick: () => openTab(name),
+  }, icon(name, { solid: tab === name && name !== 'search' && name !== 'library' }), label)))
 }
 
-const backButton = () => h('button', { class: 'back', 'aria-label': 'Back', onclick: back, style: 'margin-bottom:12px' }, icon('back'))
+const backRow = () => h('div', { class: 'back-row' },
+  h('button', { class: 'round-button', 'aria-label': 'Back', onclick: back }, icon('back')))
 
 async function render({ keepScroll = false } = {}) {
   const id = ++renderId
   const scroll = main.scrollTop
   const { name, arg } = route
   document.body.classList.toggle('focus', name === 'appearance')
-  renderSidebar()
-  if (!keepScroll) main.replaceChildren(empty('Loading…'))
+  dock.classList.remove('tabs-hidden')
+  renderTabs()
+  if (!keepScroll) main.replaceChildren(h('div', { class: 'page' }, state('music', 'Loading…')))
   try {
-    const nodes = await PAGES[name]({ go, arg, back, refresh: () => render({ keepScroll: true }) })
+    const refresh = (change = {}) => {
+      route = { ...route, ...change }
+      render({ keepScroll: true })
+    }
+    const nodes = await PAGES[name]({ go, arg, refresh })
     if (id !== renderId) return
-    const deep = ['genre', 'artist', 'collection'].includes(name)
-    main.replaceChildren(...[deep && backButton(), ...nodes].flat(3).filter(Boolean))
+    const deep = !TABS.some(([tabName]) => tabName === name)
+    main.replaceChildren(h('div', { class: name === 'appearance' ? 'page appearance' : 'page' }, deep && backRow(), nodes))
     main.scrollTop = keepScroll ? scroll : 0
+    anchor = main.scrollTop
   } catch (error) {
     console.error(`Could not open ${name}:`, error)
     if (id !== renderId) return
-    main.replaceChildren(empty("This page didn't load. Check your connection.",
+    main.replaceChildren(h('div', { class: 'page' }, name === route.name && trail.length ? backRow() : null,
+      state('music', "This page didn't load", 'Check your connection.'),
       h('button', { class: 'button primary', onclick: () => render() }, 'Try again')))
   }
 }
 
 function go(name, arg = null) {
-  closeLyrics()
   if (name === route.name && arg === route.arg) return
   trail = [...trail, route]
   route = { name, arg }
+  if (TABS.some(([tabName]) => tabName === name)) tab = name
+  render()
+}
+
+function openTab(name) {
+  trail = []
+  tab = name
+  route = { name, arg: null }
   render()
 }
 
 function back() {
-  route = trail.at(-1) ?? { name: 'home', arg: null }
+  route = trail.at(-1) ?? { name: tab, arg: null }
   trail = trail.slice(0, -1)
+  if (TABS.some(([tabName]) => tabName === route.name)) tab = route.name
   render()
+}
+
+/** The tab bar leaves while scrolling down and returns while scrolling up. */
+function onScroll() {
+  const travelled = main.scrollTop - anchor
+  if (main.scrollTop <= 0) dock.classList.remove('tabs-hidden')
+  else if (Math.abs(travelled) < SCROLL_THRESHOLD) return
+  else dock.classList.toggle('tabs-hidden', travelled > 0)
+  anchor = main.scrollTop
 }
 
 /** Marks the playing song without reloading the page. */
@@ -75,28 +105,32 @@ function keys(event) {
     toggle()
   } else if (event.ctrlKey && event.code === 'ArrowRight') skip()
   else if (event.ctrlKey && event.code === 'ArrowLeft') previousTrack()
-  else if (event.ctrlKey && event.code === 'KeyF') go('search')
+  else if (event.ctrlKey && event.code === 'KeyF') openTab('search')
   else if (event.code === 'Escape') {
-    if (lyricsOpen()) closeLyrics()
-    else if (route.name === 'appearance') back()
+    if (isOpen()) stepBack()
+    else if (trail.length) back()
   }
 }
 
-initPlayer({ onLyrics: () => (lyricsOpen() ? closeLyrics() : showLyrics()), onQueue: toggleQueue })
+initPlayer()
+setVolume(getLibrary().volume)
 onPlayer((what) => {
-  if (what === 'time') return followLyrics()
-  renderQueue()
+  if (what === 'time') return tick()
+  renderMini(openPlayer)
+  if (what === 'state') return renderPlayState()
   markPlaying(nowPlaying()?.key)
-  if (what === 'track' && lyricsOpen()) showLyrics()
+  renderNow()
 })
 
 subscribe((what) => {
   applyLook()
-  // Only these pages show library state that must be redrawn; others update in place.
-  const stale = route.name === 'appearance' || (route.name === 'library' && (what === 'library' || what === 'files'))
+  // Only these pages show library state that must be redrawn; others update themselves.
+  const stale = ['appearance', 'settings', 'profile'].includes(route.name)
+    || (route.name === 'library' && (what === 'library' || what === 'files'))
   if (stale) render({ keepScroll: true })
 })
 
+main.addEventListener('scroll', onScroll, { passive: true })
 document.addEventListener('keydown', keys)
 document.getElementById('dialog').addEventListener('close', (event) => event.target.replaceChildren())
 

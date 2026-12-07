@@ -30,15 +30,14 @@ const accentButton = (id, current, theme) => h('button', {
   class: 'accent', id: `accent-${id}`, 'aria-pressed': String(id === current), onclick: () => update((s) => ({ ...s, accent: id })),
 }, h('span', { class: 'dot', 'data-theme': theme, 'data-accent': id }), id)
 
-export async function appearance({ back }) {
+export async function appearance() {
   const { theme, accent } = getLibrary()
-  return [h('div', { class: 'appearance' },
-    h('div', { class: 'head' },
-      h('button', { class: 'back', 'aria-label': 'Back', onclick: back }, icon('back')),
-      h('h1', {}, 'Appearance')),
+  return [
+    h('h1', {}, 'Appearance'),
     preview(theme),
     h('h2', {}, 'Theme'),
     h('div', { class: 'themes' }, THEMES.map((id) => themeCard(id, theme, accent))),
     h('h2', {}, 'Accent colour'),
-    h('div', { class: 'accents' }, ACCENTS.map((id) => accentButton(id, accent, theme))))]
+    h('div', { class: 'accents' }, ACCENTS.map((id) => accentButton(id, accent, theme))),
+  ]
 }

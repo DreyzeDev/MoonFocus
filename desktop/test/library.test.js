@@ -42,3 +42,24 @@ test('damaged data is set aside, not thrown away', () => {
   assert.deepEqual(L.load(storage), L.defaults())
   assert.equal(storage.data.get('moonfocus.damaged'), '{broken')
 })
+
+test('following and saving toggle off again', () => {
+  const artist = { id: 'u1', name: 'A' }
+  const list = { id: 'p1', title: 'B' }
+  const on = L.toggleSaved(L.toggleFollow(L.defaults(), artist), list)
+  assert.equal(L.isFollowing(on, artist), true)
+  assert.equal(L.isSaved(on, list), true)
+  const off = L.toggleSaved(L.toggleFollow(on, artist), list)
+  assert.deepEqual([off.followed, off.saved], [[], []])
+})
+
+test('plays and listening time add up', () => {
+  const state = L.addListened(L.addPlay(L.addPlay(L.defaults(), track('a')), track('a')), 90)
+  assert.deepEqual([state.plays, state.listened, state.history.length], [2, 90, 1])
+})
+
+test('a library saved by the first version still opens', () => {
+  const storage = memory({ moonfocus: JSON.stringify({ liked: [track('a')], history: [], playlists: [] }) })
+  const state = L.load(storage)
+  assert.deepEqual([state.liked.length, state.followed, state.plays], [1, [], 0])
+})
