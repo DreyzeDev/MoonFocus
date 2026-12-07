@@ -165,7 +165,7 @@ struct LibraryView: View {
     }
 
     private var files: some View {
-        let tracks = LibraryStore.sorted(LibraryStore.filtered(app.local.tracks, matching: filter), by: sort)
+        let tracks = LibraryStore.sorted(LibraryStore.filtered(app.localTracks, matching: filter), by: sort)
         return VStack(alignment: .leading, spacing: Spacing.m) {
             if tracks.isEmpty && filter.isEmpty {
                 EmptyStateView(symbol: "folder", title: "Bring your own music",
@@ -177,7 +177,7 @@ struct LibraryView: View {
                 VStack(spacing: Spacing.s) {
                     ForEach(tracks) { t in
                         TrackRow(track: t, list: tracks)
-                            .contextMenu { Button(role: .destructive) { app.local.remove(t) } label: { Label("Remove from App", systemImage: "trash") } }
+                            .contextMenu { Button(role: .destructive) { app.removeLocal(t) } label: { Label("Remove from App", systemImage: "trash") } }
                     }
                 }.padding(.horizontal, Spacing.page)
             }

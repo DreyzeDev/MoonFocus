@@ -57,10 +57,10 @@ struct HomeView: View {
                 header
                 welcome
                 continueListening
+                localFiles
                 recentlyPlayed
                 mixes
                 chartSections
-                localFiles
             }
             .padding(.vertical, Spacing.l)
         }
@@ -313,7 +313,7 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var localFiles: some View {
-        let files = app.local.tracks
+        let files = app.localTracks
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 SectionHeader(title: "Your files")

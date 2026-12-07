@@ -56,7 +56,7 @@ struct SettingsView: View {
             Section("Storage") {
                 HStack { Text("Image cache"); Spacer(); Text(ByteCountFormatter.string(fromByteCount: Int64(cacheBytes), countStyle: .file)).foregroundStyle(Theme.textSecondary) }
                 Button("Clear image cache") { Task { await CacheManager.clear(); cacheBytes = CacheManager.diskUsageBytes; app.showToast("Cache cleared") } }
-                HStack { Text("Imported files"); Spacer(); Text("\(app.local.tracks.count)").foregroundStyle(Theme.textSecondary) }
+                HStack { Text("Imported files"); Spacer(); Text("\(app.localTracks.count)").foregroundStyle(Theme.textSecondary) }
             }
 
             Section("About") {

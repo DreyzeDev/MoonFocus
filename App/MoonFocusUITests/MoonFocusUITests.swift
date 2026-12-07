@@ -8,6 +8,8 @@ final class MoonFocusUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-UITesting"]
+        // Local-file tests play a generated tone from "My Files", independent of network streaming.
+        if name.contains("LocalFile") { app.launchArguments.append("-UITestTone") }
         app.launch()
     }
 
@@ -153,6 +155,40 @@ final class MoonFocusUITests: XCTestCase {
         expectation(for: paused, evaluatedWith: miniToggle)
         waitForExpectations(timeout: 10)
         shot("14-paused")
+    }
+
+    /// Same flow as the streaming test, but the audio is a generated tone imported through the real "My Files"
+    /// path. This isolates AVPlayer + the player UI from network streaming.
+    func testLocalFilePlaybackAndPlayerFlow() {
+        XCTAssertTrue(app.staticTexts["Your files"].waitForExistence(timeout: 30), "Imported tone did not appear on Home")
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UITest Tone'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let mini = app.otherElements["miniPlayer"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 20), "Mini player did not appear")
+        let miniToggle = app.buttons["miniPlayPause"]
+        waitUntilPlaying(miniToggle, timeout: 30)
+        shot("40-local-mini-player")
+
+        mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Close player"].waitForExistence(timeout: 10), "Full player did not open")
+        sleep(2)
+        shot("41-local-player")
+        app.buttons["Lyrics"].tap(); sleep(3); shot("42-local-lyrics")
+        app.buttons["Queue"].tap(); sleep(1); shot("43-local-queue")
+        app.buttons["Queue"].tap()
+        let playPause = app.buttons["playerPlayPause"]
+        XCTAssertTrue(playPause.waitForExistence(timeout: 5))
+        playPause.tap()
+        expectation(for: NSPredicate(format: "label == 'Play'"), evaluatedWith: playPause)
+        waitForExpectations(timeout: 10)
+        shot("44-local-paused")
+        playPause.tap()
+        expectation(for: NSPredicate(format: "label == 'Pause'"), evaluatedWith: playPause)
+        waitForExpectations(timeout: 15)
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(mini.waitForExistence(timeout: 10))
+        shot("45-local-back-to-mini")
     }
 
     // MARK: Search → artist → album

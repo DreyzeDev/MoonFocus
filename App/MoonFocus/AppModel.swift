@@ -66,6 +66,8 @@ final class AppModel {
     var toast: String?
     /// Latest AVPlayer status line; surfaced only to UI tests through an accessibility value.
     var audioDebug = ""
+    /// Bumped whenever the imported-files list changes so views that show it refresh.
+    private(set) var localFilesRevision = 0
 
     @ObservationIgnored private let systemAudio = SystemAudio()
     @ObservationIgnored private let backend = AVPlayerBackend()
@@ -105,6 +107,27 @@ final class AppModel {
         playback.onQueueChanged = { [weak self] in self?.persistPlayback() }
         if let snap = store.load(PlaybackSnapshot.self, key: "playback") { playback.restore(snap) }
         updatePalette()
+        if ProcessInfo.processInfo.arguments.contains("-UITestTone") { Task { await seedUITestTone() } }
+    }
+
+    /// UI tests only: imports a generated 30 s sine tone through the real "My Files" import path, so playback,
+    /// the mini player and the full player can be exercised without depending on network streaming.
+    private func seedUITestTone() async {
+        let rate = 8000, seconds = 30, count = rate * seconds
+        var pcm = Data(capacity: count * 2)
+        for i in 0..<count {
+            let v = Int16(8000 * sin(2 * Double.pi * 440 * Double(i) / Double(rate)))
+            withUnsafeBytes(of: v.littleEndian) { pcm.append(contentsOf: $0) }
+        }
+        func le32(_ n: Int) -> [UInt8] { (0..<4).map { UInt8((n >> (8 * $0)) & 0xFF) } }
+        func le16(_ n: Int) -> [UInt8] { (0..<2).map { UInt8((n >> (8 * $0)) & 0xFF) } }
+        var wav = Data("RIFF".utf8); wav.append(contentsOf: le32(36 + pcm.count)); wav.append(Data("WAVEfmt ".utf8))
+        wav.append(contentsOf: le32(16)); wav.append(contentsOf: le16(1)); wav.append(contentsOf: le16(1))
+        wav.append(contentsOf: le32(rate)); wav.append(contentsOf: le32(rate * 2)); wav.append(contentsOf: le16(2)); wav.append(contentsOf: le16(16))
+        wav.append(Data("data".utf8)); wav.append(contentsOf: le32(pcm.count)); wav.append(pcm)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("UITest Tone.wav")
+        guard (try? wav.write(to: url)) != nil else { return }
+        await importFiles([url])
     }
 
     // MARK: Playback state
@@ -153,8 +176,17 @@ final class AppModel {
         }
     }
 
+    /// Imported files, observable: reading it registers a dependency on `localFilesRevision`.
+    var localTracks: [Track] { _ = localFilesRevision; return local.tracks }
+
+    func removeLocal(_ track: Track) {
+        local.remove(track)
+        localFilesRevision += 1
+    }
+
     func importFiles(_ urls: [URL]) async {
         let report = await local.importFiles(urls)
+        localFilesRevision += 1
         if report.failed.isEmpty { showToast("Imported \(report.imported) file\(report.imported == 1 ? "" : "s")") }
         else { showToast("Imported \(report.imported), couldn't read \(report.failed.count)") }
     }
