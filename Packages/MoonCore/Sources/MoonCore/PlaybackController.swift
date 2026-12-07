@@ -250,6 +250,9 @@ public final class PlaybackController {
     private func didResolve(_ track: Track, url: URL, startAt: TimeInterval) {
         guard queue.current?.id == track.id else { return }
         backend.load(url: LocalFileLocator.resolve(url), startAt: startAt)
+        // Express play intent right away: AVPlayer only starts preparing a remote item once it is asked to play
+        // (observed on the iOS 26 simulator, where the item otherwise stays in `unknown` forever).
+        if wantsToPlay { backend.play() }
         backendLoaded = true
         if track.duration > 0 { duration = track.duration }
     }
