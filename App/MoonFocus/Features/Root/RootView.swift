@@ -79,11 +79,14 @@ struct RootView: View {
 }
 
 struct FloatingTabBar: View {
+    @Environment(AppModel.self) private var app
     @Binding var selection: AppTab
     @Namespace private var indicator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // `Color.accentColor` renders as system blue inside the floating bar, so the chosen accent is passed directly.
+        let accent = app.settings.accent.color
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { tab in
                 Button {
@@ -97,11 +100,11 @@ struct FloatingTabBar: View {
                             .symbolRenderingMode(.hierarchical)
                         Text(tab.title).font(.system(size: 10, weight: .medium))
                     }
-                    .foregroundStyle(selection == tab ? Color.accentColor : Theme.textSecondary)
+                    .foregroundStyle(selection == tab ? accent : Theme.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background {
                         if selection == tab {
-                            Capsule().fill(Color.accentColor.opacity(0.16))
+                            Capsule().fill(accent.opacity(0.16))
                                 .matchedGeometryEffect(id: "indicator", in: indicator)
                         }
                     }
@@ -155,7 +158,8 @@ struct MiniPlayer: View {
             }
             .padding(.leading, 8).padding(.trailing, Spacing.m).padding(.vertical, 6)
             .background(alignment: .bottom) { MiniProgressBar() }
-            .glass(in: Capsule(), tint: app.palette.primary)
+            // The grey placeholder palette would only muddy the glass in the light theme.
+            .glass(in: Capsule(), tint: app.settings.theme.isLight && app.palette == .neutral ? nil : app.palette.primary)
             .contentShape(Capsule())
             .onTapGesture(perform: onTap)
             .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height < -20 { onTap() } })
