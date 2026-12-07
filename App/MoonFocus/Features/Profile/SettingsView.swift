@@ -31,7 +31,7 @@ struct SettingsView: View {
 
             Section("Playback") {
                 Toggle("Haptic feedback", isOn: $settings.hapticsEnabled)
-                Text("Crossfade and equalizer aren't available yet: they need a different audio pipeline than the one used for streaming. Audio quality is set by each music source (previews are fixed-quality clips).")
+                Text("Crossfade and equalizer aren't available yet: they need a different audio pipeline than the one used for streaming. Audio quality is set by each music source.")
                     .font(AppFont.caption).foregroundStyle(Theme.textSecondary)
             }
             .listRowBackground(Theme.surface)
@@ -42,7 +42,7 @@ struct SettingsView: View {
                         HStack {
                             Text(p.displayName).foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Text(p.capabilities.contains(.fullPlayback) ? "Full playback" : "Previews").font(AppFont.caption).foregroundStyle(Color.accentColor)
+                            Text("Full playback").font(AppFont.caption).foregroundStyle(Color.accentColor)
                         }
                         Text(p.limitationsSummary).font(AppFont.caption).foregroundStyle(Theme.textSecondary)
                     }.padding(.vertical, 2)
@@ -72,7 +72,7 @@ struct SettingsView: View {
 
             Section("About") {
                 HStack { Text("Version"); Spacer(); Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.textSecondary) }
-                Text("Lyrics are provided by LRCLIB. Catalogue data and previews are provided by Deezer's public API, full-length songs by Audius.").font(AppFont.caption).foregroundStyle(Theme.textSecondary)
+                Text("Lyrics are provided by LRCLIB. Songs are streamed from Audius; YouTube videos play in YouTube's own player.").font(AppFont.caption).foregroundStyle(Theme.textSecondary)
             }
             .listRowBackground(Theme.surface)
         }

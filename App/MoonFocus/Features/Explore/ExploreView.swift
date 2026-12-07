@@ -38,22 +38,9 @@ final class ExploreModel {
         if let er { electronic = .loaded(er) } else { electronic = .failed("") }
         if let hr { hiphop = .loaded(hr) } else { hiphop = .failed("") }
 
-        await loadRising(app: app, provider: p)
-    }
-
-    /// "Rising artists": related artists of what you follow/play (or what's charting), smallest audiences first.
-    private func loadRising(app: AppModel, provider p: MusicProvider) async {
-        // Artist ids only mean something to the source that issued them.
-        var seedIDs = Array(app.library.followedArtists.filter { $0.provider == p.id }.prefix(3).map(\.remoteID))
-        if seedIDs.isEmpty {
-            seedIDs = Array(RecommendationService.seedArtists(liked: app.library.likedTracks, history: app.library.history, limit: 10)
-                .filter { $0.provider == p.id }.prefix(3).map(\.artistID))
-        }
-        if seedIDs.isEmpty, let charts = try? await p.charts(genreID: nil) { seedIDs = charts.artists.prefix(4).map(\.remoteID) }
+        // "Rising artists": who is charting in these genres, smallest audiences first.
         var found: [String: Artist] = [:]
-        for id in seedIDs {
-            if let rel = try? await p.relatedArtists(id: id) { rel.forEach { found[$0.id] = $0 } }
-        }
+        ((er?.artists ?? []) + (hr?.artists ?? [])).forEach { found[$0.id] = $0 }
         let sorted = found.values.filter { $0.fanCount != nil }.sorted { ($0.fanCount ?? 0) < ($1.fanCount ?? 0) }
         rising = sorted.isEmpty ? .failed("") : .loaded(Array(sorted.prefix(15)))
     }

@@ -78,8 +78,16 @@ public final class LibraryStore {
         self.store = store
         self.mode = persistence
         if let s = store.load(LibrarySnapshot.self, key: key) {
-            likedTracks = s.likedTracks; savedAlbums = s.savedAlbums; followedArtists = s.followedArtists
-            playlists = s.playlists; history = s.history
+            // Entries from the removed preview source would only be dead rows, so they are left behind.
+            likedTracks = s.likedTracks.filter { !$0.isRetired }
+            savedAlbums = s.savedAlbums.filter { $0.provider != .deezer }
+            followedArtists = s.followedArtists.filter { $0.provider != .deezer }
+            playlists = s.playlists.map { playlist in
+                var kept = playlist
+                kept.tracks = playlist.tracks.filter { !$0.isRetired }
+                return kept
+            }
+            history = s.history.filter { !$0.track.isRetired }
             likedIDs = Set(likedTracks.map(\.id))
         }
     }

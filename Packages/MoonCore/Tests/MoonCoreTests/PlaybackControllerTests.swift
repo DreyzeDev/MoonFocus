@@ -106,7 +106,7 @@ final class PlaybackControllerTests: XCTestCase {
     }
 
     func testAllTracksFailingEndsInFailedStateWithoutLooping() async {
-        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["deezer:1", "deezer:2", "deezer:3"]))
+        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["audius:1", "audius:2", "audius:3"]))
         c.play(tracks: (1...3).map { makeTrack($0) })
         let failed = await waitUntil { if case .failed = c.state { return true }; return false }
         XCTAssertTrue(failed)
@@ -142,7 +142,7 @@ final class PlaybackControllerTests: XCTestCase {
         var started: [String] = []
         controller.onTrackStarted = { started.append($0.id) }
         await start()
-        XCTAssertEqual(started, ["deezer:1"])
+        XCTAssertEqual(started, ["audius:1"])
     }
 
     func testNowPlayingReceivesState() async {
@@ -240,7 +240,7 @@ final class PlaybackControllerTests: XCTestCase {
     }
 
     func testUnavailableSourceFailsCleanlyAndCanBeRetried() async {
-        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["deezer:1"]))
+        let c = PlaybackController(backend: backend, resolver: FailingResolver(failing: ["audius:1"]))
         c.play(tracks: [makeTrack(1)])
         _ = await waitUntil { if case .failed = c.state { return true }; return false }
         guard case .failed = c.state else { return XCTFail("expected failed, got \(c.state)") }

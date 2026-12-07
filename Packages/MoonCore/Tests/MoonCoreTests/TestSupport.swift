@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import MoonCore
 
-func makeTrack(_ n: Int, artist: String = "Artist", artistID: String? = nil, rights: PlaybackRights = .preview,
-               provider: ProviderID = .deezer, duration: TimeInterval = 200) -> Track {
+func makeTrack(_ n: Int, artist: String = "Artist", artistID: String? = nil, rights: PlaybackRights = .full,
+               provider: ProviderID = .audius, duration: TimeInterval = 200) -> Track {
     Track(provider: provider, remoteID: String(n), title: "Track \(n)", artistName: artist,
           artistID: artistID, albumTitle: "Album", artworkURL: URL(string: "https://img/\(n).jpg"),
           duration: duration, streamURL: rights == .unavailable ? nil : URL(string: "https://audio/\(n).mp3"),

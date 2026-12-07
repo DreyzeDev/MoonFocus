@@ -215,7 +215,7 @@ public final class PlaybackController {
 
     /// Restores a previous session paused at its saved position (never auto-plays).
     public func restore(_ snap: PlaybackSnapshot) {
-        guard !snap.queue.isEmpty else { return }
+        guard !snap.queue.isEmpty, !snap.queue.order.contains(where: \.isRetired) else { return }
         queue = snap.queue
         pendingSeek = snap.position
         currentTime = snap.position
@@ -316,7 +316,7 @@ public final class PlaybackController {
             watchdog?.cancel()
             // A late "ready" after the timeout is still a usable item: keep it so Play resumes without reloading.
             backendLoaded = true
-            if d > 0 && (duration == 0 || (current?.rights == .preview)) { duration = d }
+            if d > 0 && duration == 0 { duration = d }
             state = wantsToPlay ? .playing : .paused
             if pendingSeek > 0 { backend.seek(to: pendingSeek); pendingSeek = 0 }
             if wantsToPlay { backend.play() }

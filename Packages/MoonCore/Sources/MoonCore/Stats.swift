@@ -11,7 +11,7 @@ public struct ListeningStats: Sendable, Equatable {
             && l.topArtists.map(\.name) == r.topArtists.map(\.name) && l.topTracks.map(\.track) == r.topTracks.map(\.track)
     }
 
-    /// Note: listening time is approximated from each track's duration (preview clips count as their clip length).
+    /// Note: listening time is approximated from each track's duration.
     public static func compute(from history: [HistoryEntry], since: Date? = nil, topCount: Int = 5) -> ListeningStats {
         let entries = since.map { d in history.filter { $0.playedAt >= d } } ?? history
         var artistCounts: [String: (name: String, id: String?, plays: Int)] = [:]
@@ -19,7 +19,7 @@ public struct ListeningStats: Sendable, Equatable {
         var seconds: TimeInterval = 0
         for e in entries {
             let t = e.track
-            seconds += t.rights == .preview ? min(t.duration, 30) : t.duration
+            seconds += t.duration
             let key = t.artistID.map { "\(t.provider):\($0)" } ?? t.artistName.lowercased()
             var a = artistCounts[key] ?? (t.artistName, t.artistID, 0); a.plays += 1; artistCounts[key] = a
             var c = trackCounts[t.id] ?? (t, 0); c.plays += 1; trackCounts[t.id] = c

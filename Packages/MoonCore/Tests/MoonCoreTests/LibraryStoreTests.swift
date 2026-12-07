@@ -66,8 +66,8 @@ final class LibraryStoreTests: XCTestCase {
     }
 
     func testSaveAlbumAndFollowArtist() {
-        let a = Album(provider: .deezer, remoteID: "1", title: "A", artistName: "X")
-        let ar = Artist(provider: .deezer, remoteID: "9", name: "X")
+        let a = Album(provider: .audius, remoteID: "1", title: "A", artistName: "X")
+        let ar = Artist(provider: .audius, remoteID: "9", name: "X")
         lib.toggleSaved(a); lib.toggleFollow(ar)
         XCTAssertTrue(lib.isSaved(a)); XCTAssertTrue(lib.isFollowing(ar))
         lib.toggleSaved(a); lib.toggleFollow(ar)
@@ -96,13 +96,13 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(LibraryStore.filtered(ts, matching: "").count, 2)
     }
 
-    func testStatsTopArtistsAndPreviewTimeCap() {
+    func testStatsTopArtistsAndListeningTime() {
         let a = makeTrack(1, artist: "A", artistID: "1"), b = makeTrack(2, artist: "B", artistID: "2")
         let h = [a, a, b].map { HistoryEntry(track: $0) }
         let s = ListeningStats.compute(from: h)
         XCTAssertEqual(s.totalPlays, 3)
         XCTAssertEqual(s.topArtists.first?.name, "A")
-        XCTAssertEqual(s.totalListeningSeconds, 90) // previews count as 30s each
+        XCTAssertEqual(s.totalListeningSeconds, 600)
     }
 }
 
@@ -111,8 +111,8 @@ final class LibraryPersistenceTests: XCTestCase {
     func testAlbumsFollowsAndHistorySurviveReload() {
         let store = MemoryStore()
         let lib = LibraryStore(store: store)
-        let album = Album(provider: .deezer, remoteID: "1", title: "A", artistName: "X")
-        let artist = Artist(provider: .deezer, remoteID: "9", name: "X")
+        let album = Album(provider: .audius, remoteID: "1", title: "A", artistName: "X")
+        let artist = Artist(provider: .audius, remoteID: "9", name: "X")
         lib.toggleSaved(album); lib.toggleFollow(artist); lib.recordPlay(makeTrack(3))
         let again = LibraryStore(store: store)
         XCTAssertTrue(again.isSaved(album))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Identifies a music source (Deezer, local files, ...).
+/// Identifies a music source (Audius, local files, ...).
 public struct ProviderID: Hashable, Codable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
     public let rawValue: String
     public init(_ rawValue: String) { self.rawValue = rawValue }
@@ -14,6 +14,7 @@ public struct ProviderID: Hashable, Codable, Sendable, ExpressibleByStringLitera
     }
     public var description: String { rawValue }
 
+    /// No longer a source. Kept so that data saved by earlier versions can be recognised and dropped.
     public static let deezer: ProviderID = "deezer"
     public static let local: ProviderID = "local"
     public static let audius: ProviderID = "audius"
@@ -23,7 +24,7 @@ public struct ProviderID: Hashable, Codable, Sendable, ExpressibleByStringLitera
 public enum PlaybackRights: String, Codable, Sendable {
     /// Full-length playback.
     case full
-    /// Short licensed preview clip (e.g. Deezer 30s previews).
+    /// Retired 30-second clips. Only found in data saved by earlier versions.
     case preview
     /// No audio can be played through this app.
     case unavailable
@@ -71,6 +72,8 @@ public struct Track: Identifiable, Codable, Hashable, Sendable {
     }
 
     public var isPlayable: Bool { rights != .unavailable && streamURL != nil }
+    /// Saved by an earlier version from the removed preview source; it can no longer be played.
+    public var isRetired: Bool { provider == .deezer || rights == .preview }
 
     public static func == (l: Track, r: Track) -> Bool { l.id == r.id }
     public func hash(into h: inout Hasher) { h.combine(id) }

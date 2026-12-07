@@ -5,7 +5,7 @@ import Foundation
 public struct AudiusProvider: MusicProvider {
     public let id: ProviderID = .audius
     public let displayName = "Audius"
-    public let capabilities: ProviderCapabilities = [.search, .charts, .albumDetail, .artistDetail, .playlistDetail, .fullPlayback]
+    public let capabilities: ProviderCapabilities = [.search, .charts, .albumDetail, .artistDetail, .playlistDetail, .genres, .fullPlayback]
     public let limitationsSummary = "Full-length songs uploaded by artists to Audius, mostly independent music. Major-label hits usually aren't there."
 
     /// Sent with every request, as Audius asks API clients to name themselves.
@@ -148,8 +148,23 @@ public struct AudiusProvider: MusicProvider {
     public func charts(genreID: String?) async throws -> Charts {
         var params = ["limit": "30"]
         if let genreID { params["genre"] = genreID }
-        let tracks = try await get("tracks/trending", params, as: AUTrack.self).map { map($0) }.filter(\.isPlayable)
-        return Charts(tracks: tracks)
+        let uploads = try await get("tracks/trending", params, as: AUTrack.self)
+        let tracks = uploads.map { map($0) }.filter(\.isPlayable)
+        var seen = Set<String>()
+        let artists = uploads.compactMap(\.user).filter { seen.insert($0.id).inserted }.map { map($0) }
+        // Playlists are an enrichment of the front page: their failure must not hide the songs.
+        let playlists = genreID == nil
+            ? ((try? await get("playlists/trending", ["limit": "12"], as: AUPlaylist.self)) ?? []).filter { $0.is_album != true }.map { map($0) }
+            : []
+        return Charts(tracks: tracks, artists: artists, playlists: playlists)
+    }
+
+    /// Audius has a fixed set of genre names and no endpoint that lists them.
+    static let genreNames = ["Electronic", "Hip-Hop/Rap", "Pop", "Rock", "R&B/Soul", "Alternative", "House", "Lo-Fi",
+                             "Techno", "Trap", "Jazz", "Latin", "Classical", "Ambient"]
+
+    public func genres() async throws -> [Genre] {
+        Self.genreNames.map { Genre(provider: .audius, id: $0, name: $0) }
     }
 
     public func track(id: String) async throws -> Track { map(try await first("tracks/\(id)", as: AUTrack.self)) }

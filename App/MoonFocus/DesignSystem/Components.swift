@@ -221,14 +221,6 @@ struct TrackActions: View {
                   systemImage: app.library.isLiked(track) ? "heart.slash" : "heart")
         }
         Button { app.trackToAdd = track } label: { Label("Add to Playlist…", systemImage: "plus.rectangle.on.rectangle") }
-        if let url = track.shareURL { ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") } }
-    }
-}
-
-extension Track {
-    /// Only remote catalogue tracks have a shareable web page; local files have none.
-    var shareURL: URL? {
-        provider == .deezer ? URL(string: "https://www.deezer.com/track/\(remoteID)") : nil
     }
 }
 

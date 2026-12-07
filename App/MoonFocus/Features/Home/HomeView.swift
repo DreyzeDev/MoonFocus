@@ -6,8 +6,6 @@ final class HomeModel {
     var charts: LoadState<Charts> = .idle
     var releases: LoadState<[Album]> = .idle
     var mixes: [Mix] = []
-    /// Trending full-length uploads; empty if that source is unreachable.
-    var fullSongs: [Track] = []
     /// Genre entry points for the first-launch screen (real provider genres; empty if unavailable).
     var genres: [Genre] = []
     private var loadedSeedSignature = ""
@@ -21,9 +19,7 @@ final class HomeModel {
         async let c = Self.fetch { try await provider.charts(genreID: nil) }
         async let r = Self.fetch { try await provider.newReleases() }
         async let g = Self.fetch { try await (app.provider(with: .genres) ?? provider).genres() }
-        async let f = Self.fetch { try await app.registry.provider(.audius)?.charts(genreID: nil).tracks ?? [] }
-        let (cr, rr, gr, fr) = await (c, r, g, f)
-        fullSongs = fr.mapSuccess { $0 } ?? fullSongs
+        let (cr, rr, gr) = await (c, r, g)
         genres = gr.mapSuccess { Array($0.prefix(14)) } ?? genres
         charts = cr.mapSuccess { LoadState<Charts>.loaded($0) } ?? .failed(Self.message(cr))
         releases = rr.mapSuccess { LoadState<[Album]>.loaded($0) } ?? .failed(Self.message(rr))
@@ -64,7 +60,6 @@ struct HomeView: View {
                 localFiles
                 recentlyPlayed
                 mixes
-                fullSongsSection
                 chartSections
             }
             .padding(.vertical, Spacing.l)
@@ -157,17 +152,16 @@ struct HomeView: View {
     }
 
     /// First-launch entry points. Everything shown comes from the provider (charts, genres);
-    /// nothing is invented, and the 30-second-preview limit is stated up front.
+    /// nothing is invented.
     @ViewBuilder private var welcome: some View {
         if isFirstRun {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     Text("Start listening").font(AppFont.title).foregroundStyle(Theme.textPrimary)
-                    Text("Play full songs from independent artists on Audius, or pick a genre. Chart hits from Deezer play as 30-second previews; files you import play in full.")
+                    Text("Play full songs from independent artists on Audius, pick a genre, or import your own files. Well-known hits can be found through YouTube in Search.")
                         .font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
                     VStack(alignment: .leading, spacing: Spacing.m) {
-                        // Full-length songs first; chart previews only if that source is unreachable.
-                        if let tracks = model.fullSongs.isEmpty ? model.charts.value?.tracks : model.fullSongs, !tracks.isEmpty {
+                        if let tracks = model.charts.value?.tracks, !tracks.isEmpty {
                             HStack(spacing: Spacing.m) {
                                 Button { app.play(Array(tracks.prefix(25))) } label: {
                                     Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
@@ -229,14 +223,8 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private var fullSongsSection: some View {
-        if !model.fullSongs.isEmpty {
-            trackColumns("Full songs", subtitle: "Complete tracks, trending on Audius", model.fullSongs)
-        }
-    }
-
     private func trending(_ tracks: [Track]) -> some View {
-        trackColumns("Trending now", subtitle: "Deezer charts · 30-second previews", tracks)
+        trackColumns("Trending now", subtitle: "Full songs on Audius", tracks)
     }
 
     private func trackColumns(_ title: String, subtitle: String, _ tracks: [Track]) -> some View {

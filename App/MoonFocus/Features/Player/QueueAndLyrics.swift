@@ -130,7 +130,7 @@ struct LyricsView: View {
 
     @ViewBuilder private func content(_ lyrics: Lyrics) -> some View {
         switch lyrics {
-        case .synced(let lines): SyncedLyrics(lines: lines, canSync: track.rights == .full)
+        case .synced(let lines): SyncedLyrics(lines: lines)
         case .plain(let text): plainView(text)
         case .instrumental: unavailable("Instrumental", "This track has no lyrics.")
         case .unavailable: unavailable("No lyrics found", "The lyrics database has nothing for this track.")
@@ -155,13 +155,12 @@ struct LyricsView: View {
 }
 
 /// Time-synced lyrics: sung lines are white, upcoming ones black on the artwork colour; tapping a line seeks
-/// (only when the track is full-length, since 30 s previews do not line up with the timestamps).
+/// to that moment.
 /// Manual scrolling pauses auto-follow until the user taps "Current line" or the lyrics sit idle for 5 s.
 struct SyncedLyrics: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let lines: [LyricLine]
-    let canSync: Bool
     @State private var active: Int?
     @State private var isFollowing = true
     @State private var resumeTask: Task<Void, Never>?
@@ -170,13 +169,8 @@ struct SyncedLyrics: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
-                    if !canSync {
-                        Label("30-second preview: lyrics are shown without highlighting.", systemImage: "info.circle")
-                            .font(AppFont.caption).foregroundStyle(.white.opacity(0.8))
-                    }
                     ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                        LyricLineView(text: line.text, state: lineState(i), canSync: canSync) {
-                            guard canSync else { return }
+                        LyricLineView(text: line.text, state: lineState(i)) {
                             Haptics.tap()
                             isFollowing = true
                             app.playback.seek(to: line.time)
@@ -204,7 +198,7 @@ struct SyncedLyrics: View {
                 if following, let active { scroll(proxy, to: active) }
             }
             .overlay(alignment: .bottom) {
-                if canSync, !isFollowing, let active {
+                if !isFollowing, let active {
                     Button {
                         Haptics.selection()
                         resumeTask?.cancel()
@@ -221,7 +215,7 @@ struct SyncedLyrics: View {
             }
             .animation(Motion.respecting(reduceMotion, Motion.fade), value: isFollowing)
         }
-        .background { LyricIndexProbe(lines: lines, enabled: canSync, active: $active) }
+        .background { LyricIndexProbe(lines: lines, active: $active) }
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
                                      .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
     }
@@ -231,17 +225,16 @@ struct SyncedLyrics: View {
     }
 
     private func lineState(_ i: Int) -> LyricLineView.LineState {
-        guard canSync, let active else { return canSync ? .upcoming : .plain }
+        guard let active else { return .upcoming }
         return i == active ? .current : (i < active ? .past : .upcoming)
     }
 }
 
 /// One lyric line. Only colour animates (cheap); no per-line scaling or blur.
 private struct LyricLineView: View {
-    enum LineState { case current, past, upcoming, plain }
+    enum LineState { case current, past, upcoming }
     let text: String
     let state: LineState
-    let canSync: Bool
     let onTap: () -> Void
 
     var body: some View {
@@ -254,7 +247,7 @@ private struct LyricLineView: View {
             .onTapGesture(perform: onTap)
             .animation(.easeOut(duration: 0.25), value: state)
             .accessibilityAddTraits(state == .current ? .isSelected : [])
-            .accessibilityHint(canSync ? "Double tap to jump to this line" : "")
+            .accessibilityHint("Double tap to jump to this line")
     }
 
     private var color: Color {
@@ -262,7 +255,6 @@ private struct LyricLineView: View {
         case .current: return .white
         case .past: return .white.opacity(0.75)
         case .upcoming: return .black.opacity(0.85)
-        case .plain: return .white
         }
     }
 }
@@ -272,11 +264,10 @@ private struct LyricLineView: View {
 private struct LyricIndexProbe: View {
     @Environment(AppModel.self) private var app
     let lines: [LyricLine]
-    let enabled: Bool
     @Binding var active: Int?
 
     var body: some View {
-        let index = enabled ? LRCParser.currentIndex(in: lines, at: app.playback.currentTime) : nil
+        let index = LRCParser.currentIndex(in: lines, at: app.playback.currentTime)
         Color.clear.frame(width: 0, height: 0)
             .onAppear { if active != index { active = index } }
             .onChange(of: index) { _, new in active = new }

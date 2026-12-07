@@ -27,8 +27,8 @@ final class PersistenceTests: XCTestCase {
         let t = makeTrack(4)
         let back = try JSONDecoder.moon.decode(Track.self, from: JSONEncoder.moon.encode(t))
         XCTAssertEqual(back.streamURL, t.streamURL)
-        XCTAssertEqual(back.provider, .deezer)
-        XCTAssertEqual(back.rights, .preview)
+        XCTAssertEqual(back.provider, .audius)
+        XCTAssertEqual(back.rights, .full)
     }
 
     func testLocalFileLocatorRoundTrip() {

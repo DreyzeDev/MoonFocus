@@ -32,16 +32,15 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 
 | Layer | Where | Notes |
 |---|---|---|
-| Core logic (no UI) | `Packages/MoonCore` | Models, `MusicProvider` protocol + registry, Deezer and Audius providers, `PlayQueue`, `PlaybackController`, `LibraryStore`, `SearchModel`, lyrics (LRC parser + LRCLIB client), recommendations, stats, JSON persistence. Fully unit-tested. |
+| Core logic (no UI) | `Packages/MoonCore` | Models, `MusicProvider` protocol + registry, Audius provider, `PlayQueue`, `PlaybackController`, `LibraryStore`, `SearchModel`, lyrics (LRC parser + LRCLIB client), recommendations, stats, JSON persistence. Fully unit-tested. |
 | Audio | `App/…/Audio` | `AVPlayerBackend` (AVPlayer streaming), `SystemAudio` (audio session, interruptions, route changes, Now Playing, remote commands). |
-| Providers | `MoonCore/DeezerProvider`, `MoonCore/AudiusProvider`, `App/…/Providers/LocalFilesProvider` | Each declares `capabilities` and `limitationsSummary`; unsupported calls throw instead of faking data. |
+| Providers | `MoonCore/AudiusProvider`, `App/…/Providers/LocalFilesProvider` | Each declares `capabilities` and `limitationsSummary`; unsupported calls throw instead of faking data. |
 | Design system | `App/…/DesignSystem` | Tokens, glass modifier, buttons, image pipeline (downsampling + caching), artwork palette. |
 | Features | `App/…/Features` | Root/tab bar/mini player, Home, Explore, Search, Library, Detail pages, Player (queue, lyrics), Profile, Settings. |
 
 ## What is real
 
 - **Playback**: AVPlayer streaming, queue (shuffle/repeat/play next/reorder/remove), interruption + headphone-unplug handling, Lock Screen / Control Center metadata and remote commands, background audio mode, playback restoration (paused at saved position). Expired signed stream URLs are re-resolved before playback.
-- **Deezer** (public API, no login): search (tracks/artists/albums/playlists), charts, genres, new releases, album/artist/playlist pages, related artists.
 - **Audius** (public API, no login): full-length streaming of songs that artists uploaded to Audius (mostly independent music, not major-label catalogues), search, trending, artist, album and playlist pages.
 - **Themes**: Moon, Ocean, Plum, Forest, Ember (dark) and Paper (light), plus four accent colours, in Settings.
 - **My Files**: import audio you own; plays in full and offline.
@@ -52,7 +51,7 @@ Liquid Glass (`glassEffect`) is compiled only with Xcode 26+ (`#if compiler(>=6.
 
 ## Honest limitations
 
-- **Deezer only exposes 30-second previews** to third-party apps. The UI labels this everywhere. Synced-lyric highlighting is disabled for previews because the clip is an excerpt of the song and wouldn't line up with timestamps.
+- **Well-known major-label songs** are not on Audius. Search offers them through YouTube: the video plays in YouTube's own player, on screen only (no background playback). The YouTube API key stays on the MoonFocus server.
 - **Spotify**: no provider. Its API doesn't permit streaming audio in third-party apps.
 - **Apple Music / MusicKit**: not implemented. Needs the MusicKit entitlement/developer token and a separate playback path (`ApplicationMusicPlayer`). The provider layer is ready for it.
 - **SoundCloud**: not implemented. Needs an approved API application and OAuth. No credentials exist in this project.

@@ -163,11 +163,6 @@ struct PlayerView: View {
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 6) {
                     Text(track.artistName).font(.system(page == .artwork ? .title3 : .subheadline)).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                    if track.rights == .preview {
-                        Text("PREVIEW").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textSecondary)
-                            .padding(.horizontal, 5).padding(.vertical, 2).overlay(Capsule().stroke(Theme.textTertiary, lineWidth: 1))
-                            .accessibilityLabel("30 second preview")
-                    }
                 }
             }
             Spacer(minLength: 0)

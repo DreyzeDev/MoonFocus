@@ -43,7 +43,6 @@ struct TrackListScreen<Extra: View>: View {
                     }
                     .padding(.horizontal, Spacing.page)
                 }
-                if tracks.contains(where: { $0.rights == .preview }) { PreviewNotice().padding(.horizontal, Spacing.page) }
             }
             .padding(.bottom, Spacing.xl)
         }
@@ -55,15 +54,6 @@ struct TrackListScreen<Extra: View>: View {
 extension TrackListScreen where Extra == EmptyView {
     init(title: String, subtitle: String? = nil, detail: String? = nil, artworkURL: URL?, tracks: [Track], numbered: Bool = false) {
         self.init(title: title, subtitle: subtitle, detail: detail, artworkURL: artworkURL, tracks: tracks, numbered: numbered) { EmptyView() }
-    }
-}
-
-/// Honest labelling: shown wherever catalogue tracks are only previews.
-struct PreviewNotice: View {
-    var body: some View {
-        Label("Catalogue tracks play as 30-second previews. Full-length streaming isn't available through this music source.",
-              systemImage: "info.circle")
-            .font(AppFont.caption).foregroundStyle(Theme.textTertiary)
     }
 }
 
@@ -211,7 +201,6 @@ struct ArtistView: View {
                 Text("This music source doesn't provide artist biographies.").font(AppFont.subhead).foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, Spacing.page)
             }
-            if d.topTracks.contains(where: { $0.rights == .preview }) { PreviewNotice().padding(.horizontal, Spacing.page) }
         }
         .padding(.vertical, Spacing.l)
     }

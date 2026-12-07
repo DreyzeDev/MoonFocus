@@ -13,9 +13,9 @@ final class RecommendationTests: XCTestCase {
     }
 
     func testMixBuiltFromTopAndRelatedWithoutDuplicates() async {
-        var p = StubProvider(); p.id = .deezer
+        var p = StubProvider(); p.id = .audius
         p.tops = ["1": (1...3).map { makeTrack($0) }, "9": [makeTrack(3), makeTrack(10)]]
-        p.related = ["1": [Artist(provider: .deezer, remoteID: "9", name: "R")]]
+        p.related = ["1": [Artist(provider: .audius, remoteID: "9", name: "R")]]
         let svc = RecommendationService(registry: ProviderRegistry([p]))
         let seed = makeTrack(1, artist: "Seed", artistID: "1")
         let mixes = await svc.personalMixes(liked: [seed], history: [])

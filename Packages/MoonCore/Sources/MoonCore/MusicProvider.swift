@@ -11,7 +11,6 @@ public struct ProviderCapabilities: OptionSet, Sendable {
     public static let genres          = ProviderCapabilities(rawValue: 1 << 5)
     public static let relatedArtists  = ProviderCapabilities(rawValue: 1 << 6)
     public static let fullPlayback    = ProviderCapabilities(rawValue: 1 << 7)
-    public static let previewPlayback = ProviderCapabilities(rawValue: 1 << 8)
     public static let newReleases     = ProviderCapabilities(rawValue: 1 << 9)
     public static let requiresLogin   = ProviderCapabilities(rawValue: 1 << 10)
 }

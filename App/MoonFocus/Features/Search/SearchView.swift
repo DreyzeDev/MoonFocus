@@ -121,12 +121,14 @@ struct SearchView: View {
             if r.isEmpty { EmptyStateView(symbol: "magnifyingglass", title: "No results", message: "Nothing matched “\(text)”. Try a different spelling.") }
             else { resultSections(r, scope: search.scope) }
         }
+        if search.scope == nil || search.scope == .tracks {
+            YouTubeSection(query: text.trimmingCharacters(in: .whitespaces))
+        }
     }
 
     @ViewBuilder private func resultSections(_ r: SearchResults, scope: SearchScope?) -> some View {
         if scope == nil || scope == .tracks {
-            songSection("Full songs", r.tracks.filter { $0.provider == .audius }, limit: scope == nil ? 4 : 30)
-            songSection("Songs", r.tracks.filter { $0.provider != .audius }, limit: scope == nil ? 4 : 50)
+            songSection("Songs", r.tracks, limit: scope == nil ? 4 : 50)
         }
         if (scope == nil || scope == .artists) && !r.artists.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.m) {
@@ -146,7 +148,7 @@ struct SearchView: View {
                                 Spacer()
                                 Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
                             }.padding(.horizontal, Spacing.page)
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("artistRow")
                     }
                 }
             }

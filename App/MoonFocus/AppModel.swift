@@ -65,6 +65,7 @@ final class AppModel {
     let search: SearchModel
     let recommendations: RecommendationService
     let lyrics = LRCLIBClient()
+    let youtube = YouTubeLookup()
 
     var selectedTab: AppTab = .home
     var isPlayerPresented = false
@@ -100,8 +101,7 @@ final class AppModel {
         store = JSONFileStore(directory: support.appendingPathComponent("Data", isDirectory: true))
         settings = AppSettings(store: store)
         local = LocalFilesProvider(store: store)
-        // Deezer stays ahead of Audius: it is the default catalogue for charts and genres.
-        registry = ProviderRegistry([local, DeezerProvider(), AudiusProvider()])
+        registry = ProviderRegistry([local, AudiusProvider()])
         library = LibraryStore(store: store, persistence: .debounced(milliseconds: 400))
         library.recordsHistory = settings.recordsHistory
         playback = PlaybackController(backend: backend, resolver: registry)

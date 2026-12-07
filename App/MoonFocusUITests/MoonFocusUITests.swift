@@ -1,7 +1,7 @@
 import XCTest
 
 /// End-to-end checks on the iOS Simulator. Network-dependent steps use generous timeouts and talk to the
-/// real Deezer / Audius / LRCLIB APIs, so they verify the genuine integration (and fail if it is broken).
+/// real Audius / LRCLIB APIs, so they verify the genuine integration (and fail if it is broken).
 final class MoonFocusUITests: XCTestCase {
     let app = XCUIApplication()
 
@@ -99,11 +99,11 @@ final class MoonFocusUITests: XCTestCase {
         // Once something is playing, the first-launch hero gives way to the normal Home.
         XCTAssertTrue(app.staticTexts["Continue listening"].waitForExistence(timeout: 10))
         shot("00-full-song-playing")
-        assertPlaysPastPreviewLength()
+        assertPlaysPastHalfMinute()
     }
 
-    /// "Play" starts the full-length source, so the position must get past where a 30-second preview would end.
-    private func assertPlaysPastPreviewLength() {
+    /// Songs are full length, so the position must keep going past the half-minute mark.
+    private func assertPlaysPastHalfMinute() {
         let mini = app.otherElements["miniPlayer"]
         let deadline = Date().addingTimeInterval(120)
         var last = ""
@@ -122,10 +122,7 @@ final class MoonFocusUITests: XCTestCase {
         XCTFail("Playback did not get past 30 seconds: \(last)")
     }
 
-    /// Whichever song section comes first: full-length results, or the others if that source is unreachable.
-    private var songsHeader: XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label == 'Full songs' OR label == 'Songs'")).firstMatch
-    }
+    private var songsHeader: XCUIElement { app.staticTexts["Songs"].firstMatch }
 
     /// Swipes up until the element can be tapped (search results are built lazily).
     private func scrollTo(_ element: XCUIElement) {
@@ -320,36 +317,57 @@ final class MoonFocusUITests: XCTestCase {
         shot("45-local-back-to-mini")
     }
 
-    // MARK: Search → artist → album
+    // MARK: Search → artist
 
-    func testSearchArtistAndAlbum() {
+    func testSearchAndArtist() {
         tab("Search")
         let field = app.textFields["Songs, artists, albums, playlists"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
-        field.typeText("daft punk")
+        field.typeText("lofi")
         XCTAssertTrue(songsHeader.waitForExistence(timeout: 30), "No search results")
         sleep(2)
         shot("20-search-results")
 
         app.keyboards.buttons["Search"].firstMatch.tap()
-        let artist = app.buttons["Daft Punk"].firstMatch
-        scrollTo(artist)
-        XCTAssertTrue(artist.waitForExistence(timeout: 10), "Artist result missing")
+        app.buttons["Artists"].firstMatch.tap()
+        let artist = app.buttons.matching(identifier: "artistRow").firstMatch
+        XCTAssertTrue(artist.waitForExistence(timeout: 20), "Artist result missing")
         artist.tap()
         XCTAssertTrue(app.staticTexts["Popular"].waitForExistence(timeout: 30), "Artist page did not load")
         sleep(3)
         shot("21-artist")
+    }
 
-        let album = app.buttons.matching(identifier: "albumCard").firstMatch
-        if !album.exists { app.swipeUp() }
-        XCTAssertTrue(album.waitForExistence(timeout: 10), "No album shelf on artist page")
-        album.tap()
-        XCTAssertTrue(app.buttons["Save Album"].waitForExistence(timeout: 30), "Album page did not load")
-        sleep(2)
-        shot("22-album")
-        app.buttons["Save Album"].tap()
-        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5), "Save album did nothing")
+    // MARK: YouTube
+
+    /// Needs the lookup server and its quota, so an unreachable service is reported, not failed.
+    func testYouTubeSearch() throws {
+        tab("Search")
+        let field = app.textFields["Songs, artists, albums, playlists"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("adele hello")
+        app.keyboards.buttons["Search"].firstMatch.tap()
+        let find = app.buttons["youtubeSearch"]
+        scrollTo(find)
+        XCTAssertTrue(find.waitForExistence(timeout: 20), "No YouTube search button")
+        find.tap()
+        let video = app.buttons.matching(identifier: "youtubeResult").firstMatch
+        let note = app.staticTexts["youtubeMessage"]
+        let deadline = Date().addingTimeInterval(40)
+        while Date() < deadline, !video.exists, !note.exists { sleep(1) }
+        if !video.exists {
+            shot("70-youtube-unavailable")
+            throw XCTSkip("YouTube lookup unavailable: \(note.exists ? note.label : "no answer")")
+        }
+        scrollTo(video)
+        shot("70-youtube-results")
+        video.tap()
+        XCTAssertTrue(app.buttons["Close video"].waitForExistence(timeout: 10), "Video sheet did not open")
+        sleep(10)
+        shot("71-youtube-player")
+        app.buttons["Close video"].tap()
     }
 
     // MARK: Library / playlists
@@ -388,29 +406,19 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Search"].firstMatch.tap(); sleep(3); shot("t06-search-idle")
         let field = app.textFields["Songs, artists, albums, playlists"]
         if field.waitForExistence(timeout: 5) {
-            field.tap(); field.typeText("daft punk")
+            field.tap(); field.typeText("lofi")
             _ = songsHeader.waitForExistence(timeout: 30); sleep(2); shot("t07-search-results")
             app.keyboards.buttons["Search"].firstMatch.tap()
-            let artist = app.buttons["Daft Punk"].firstMatch
-            scrollTo(artist)
-            if artist.waitForExistence(timeout: 5) {
-                artist.tap(); _ = app.staticTexts["Popular"].waitForExistence(timeout: 30); sleep(3); shot("t08-artist")
-                app.swipeUp(); sleep(1); shot("t09-artist-scrolled")
-                let album = app.buttons.matching(identifier: "albumCard").firstMatch
-                if album.waitForExistence(timeout: 5) {
-                    album.tap(); _ = app.buttons["Save Album"].waitForExistence(timeout: 30); sleep(3); shot("t10-album")
-                    let row = app.buttons.matching(identifier: "trackRow").firstMatch
-                    if row.waitForExistence(timeout: 5) {
-                        row.tap(); sleep(6); shot("t11-album-playing")
-                        let mini = app.otherElements["miniPlayer"]
-                        if mini.waitForExistence(timeout: 10) {
-                            mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(3); shot("t12-player")
-                            app.buttons["Lyrics"].tap(); sleep(6); shot("t13-lyrics")
-                            app.buttons["Close lyrics"].tap()
-                            app.buttons["Queue"].tap(); sleep(1); shot("t14-queue")
-                            app.buttons["Close player"].tap()
-                        }
-                    }
+            let row = app.buttons.matching(identifier: "trackRow").firstMatch
+            if row.waitForExistence(timeout: 5) {
+                row.tap(); sleep(6); shot("t11-playing")
+                let mini = app.otherElements["miniPlayer"]
+                if mini.waitForExistence(timeout: 10) {
+                    mini.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap(); sleep(3); shot("t12-player")
+                    app.buttons["Lyrics"].tap(); sleep(6); shot("t13-lyrics")
+                    app.buttons["Close lyrics"].tap()
+                    app.buttons["Queue"].tap(); sleep(1); shot("t14-queue")
+                    app.buttons["Close player"].tap()
                 }
             }
         }
