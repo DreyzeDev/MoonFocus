@@ -11,7 +11,7 @@ on:
 
 jobs:
   core-tests:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Xcode / Swift versions
@@ -29,7 +29,7 @@ jobs:
         with: { name: core-test-log, path: test.log }
 
   build-ipa:
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: write
     steps:
@@ -73,7 +73,13 @@ jobs:
         with: { name: build-log, path: build.log }
 
   simulator-ui-tests:
-    runs-on: macos-15
+    # macos-15 covers the iOS 17-25 material fallback, macos-26 covers Liquid Glass.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -99,9 +105,15 @@ jobs:
       - name: Failure details
         if: failure()
         run: grep -E "XCTAssert|failed -|error:" sim.log | head -n 60 || true
-      - name: Export screenshots (base64 in log)
+      - name: Export screenshots
         if: always()
         run: python3 scripts/ci/export_screenshots.py UITests.xcresult shots || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ui-test-results, path: UITests.xcresult }
+        with: { name: "ui-test-results-${{ matrix.runner }}", path: UITests.xcresult }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screenshots-${{ matrix.runner }}", path: shots/*.jpg }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "sim-log-${{ matrix.runner }}", path: sim.log }

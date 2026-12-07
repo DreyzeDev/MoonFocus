@@ -1,5 +1,5 @@
 # Codemagic CI (free personal plan: 500 macOS M2 minutes / month, no card).
-# Setup: codemagic.io -> sign in with GitHub -> Add application -> DreyzeDev/MoonFocus
+# Setup: codemagic.io -> sign in with GitHub -> Add application -> f44545279-netizen/MoonFocus
 #        -> choose "codemagic.yaml" -> pick the branch and start a build.
 workflows:
   moonfocus-build:
