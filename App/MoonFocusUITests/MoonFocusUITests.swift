@@ -168,6 +168,10 @@ final class MoonFocusUITests: XCTestCase {
         if !app.navigationBars["Settings"].waitForExistence(timeout: 6), app.buttons["profileSettings"].exists {
             app.buttons["profileSettings"].tap()
         }
+        let appearance = app.buttons["appearanceLink"]
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10), "No Appearance row in Settings")
+        shot("49-settings")
+        appearance.tap()
         for theme in ["moon", "ocean", "plum", "forest", "ember", "paper"] {
             tab("Profile")
             let swatch = app.buttons["theme-\(theme)"]
@@ -180,6 +184,15 @@ final class MoonFocusUITests: XCTestCase {
             sleep(3)
             shot("51-\(theme)-home")
         }
+        // Accent colours, on the light theme and on a dark one.
+        tab("Profile")
+        chooseAccent("rose"); shot("57-paper-rose")
+        app.swipeDown()
+        app.buttons["theme-ocean"].tap()
+        chooseAccent("mint"); shot("58-ocean-mint")
+        app.swipeDown()
+        app.buttons["theme-paper"].tap()
+        chooseAccent("moon")
         // The light theme is the one most likely to break contrast, so capture more of it.
         tab("Explore"); sleep(6); shot("52-paper-explore")
         tab("Search"); sleep(4); shot("53-paper-search")
@@ -190,6 +203,15 @@ final class MoonFocusUITests: XCTestCase {
         app.buttons["Close player"].tap()
         XCTAssertTrue(mini.waitForExistence(timeout: 10))
         sleep(1); shot("56-paper-after-player")
+    }
+
+    private func chooseAccent(_ name: String) {
+        let button = app.buttons["accent-\(name)"]
+        scrollTo(button)
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(name) accent")
+        button.tap()
+        XCTAssertTrue(button.isSelected, "\(name) accent was not selected")
+        sleep(1)
     }
 
     // MARK: Performance (simulator numbers; informational, never fails the run)

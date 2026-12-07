@@ -9,26 +9,23 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = app.settings
         List {
-            Section("Theme") {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.m), count: 3), spacing: Spacing.m) {
-                    ForEach(AppTheme.allCases) { theme in
-                        ThemeSwatch(theme: theme, isSelected: settings.theme == theme) { settings.theme = theme; Haptics.selection() }
-                    }
-                }.padding(.vertical, 6)
-            }
-            .listRowBackground(Theme.surface)
-
-            Section("Accent colour") {
-                HStack(spacing: Spacing.l) {
-                    ForEach(AccentTheme.allCases) { t in
-                        Button { settings.accent = t; Haptics.selection() } label: {
-                            Circle().fill(t.color).frame(width: 36, height: 36)
-                                .overlay { if settings.accent == t { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Theme.onAccent) } }
+            Section {
+                NavigationLink {
+                    AppearanceView().themedScreen()
+                } label: {
+                    HStack(spacing: Spacing.m) {
+                        Circle().fill(settings.theme.glow)
+                            .frame(width: 36, height: 36)
+                            .overlay { Circle().fill(settings.accent.color).frame(width: 14, height: 14) }
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Appearance").foregroundStyle(Theme.textPrimary)
+                            Text("\(settings.theme.name) theme, \(settings.accent.name) accent")
+                                .font(AppFont.caption).foregroundStyle(Theme.textSecondary)
                         }
-                        .buttonStyle(.plain).accessibilityLabel(t.name).accessibilityAddTraits(settings.accent == t ? .isSelected : [])
                     }
-                }.padding(.vertical, 4)
-                Text("Accent colour tints controls and highlights.").font(AppFont.caption).foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityIdentifier("appearanceLink")
             }
             .listRowBackground(Theme.surface)
 
@@ -87,36 +84,5 @@ struct SettingsView: View {
             Button("Clear History", role: .destructive) { app.library.clearHistory() }
         }
         .onAppear { cacheBytes = CacheManager.diskUsageBytes }
-    }
-}
-
-/// A miniature of the theme: its background, glow and a card.
-private struct ThemeSwatch: View {
-    let theme: AppTheme
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                ZStack(alignment: .bottom) {
-                    Color(uiColor: UIColor(hex: theme.surfaces.background))
-                    LinearGradient(colors: [theme.glow.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color(uiColor: UIColor(hex: theme.surfaces.raised))).frame(height: 16).padding(8)
-                }
-                .frame(height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-                        .strokeBorder(isSelected ? Color.accentColor : Theme.separator, lineWidth: isSelected ? 2.5 : 1)
-                }
-                Text(theme.name).font(AppFont.caption).foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(theme.name) theme")
-        .accessibilityIdentifier("theme-\(theme.rawValue)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
